@@ -14,6 +14,18 @@
 	--floating-button-size: 44px;
 	--floating-button-drop: 12px;
 	--floating-button-shrink: 0.85;
+	/* A chat's bubbles: their outer corners, and the corners where bubbles of one sender meet. Cards sit just lighter
+	 * than the window in light and dark themes alike, so other people's bubbles stand off the wall as cards do, and
+	 * one's own take the text accent, which is lighter than the button accent in dark themes */
+	--bubble-round: 18px;
+	--bubble-joined: 6px;
+	--bubble-own: color-mix(in srgb, var(--accent-color) 24%, var(--card-bg-color));
+	--bubble-other: var(--card-bg-color);
+	--message-shadow: 0 2px 6px rgba(0, 0, 0, 0.28);
+	/* A chat's wall takes the sidebar's recessed colour, darker than cards in light and dark themes alike, with days
+	 * and events on soft pills */
+	--chat-wall: color-mix(in srgb, var(--accent-bg-color) 4%, var(--sidebar-bg-color));
+	--pill-bg: color-mix(in srgb, var(--window-fg-color) 32%, transparent);
 }
 
 @keyframes pop-in {
@@ -118,4 +130,15 @@
 .top-button.shown {
 	opacity: 1;
 	transform: none;
+}
+
+/* A wall, such as behind a chat or a welcome, carries film grain over faint glows of the accent, tiled over the
+ * colour its own app gives it */
+.grain-wall {
+	background-image: url("resource:///io/github/CrimsonOrg/CrimsonCore/grain.png"),
+		radial-gradient(ellipse at 20% 0%, alpha(var(--accent-bg-color), 0.07), transparent 60%),
+		radial-gradient(ellipse at 90% 100%, alpha(color-mix(in srgb, var(--accent-bg-color) 70%, black), 0.07),
+		transparent 55%);
+	background-repeat: repeat, no-repeat, no-repeat;
+	background-size: 128px 128px, auto, auto;
 }
