@@ -240,7 +240,7 @@
 	let hasSoughtStart = false
 	// The volume the app asked for, which the page puts back whenever YouTube applies its own remembered one
 	let wantedVolume = -1
-	// Whether the last pause came from the app, so a pause YouTube or WebKit makes alone is logged
+	// Whether the last pause came from the app, since the app owns play and pause and any other pause is undone
 	let isPausing = false
 	let lastState = -1
 
@@ -354,7 +354,7 @@
 		}
 		startOver(player, report.video, state, player.getCurrentTime?.() ?? 0)
 		keepVolume(player)
-		noticeLonePause(player, report.video, state)
+		undoLonePause(player, report.video, state)
 		const key = JSON.stringify(report)
 		if (key === lastReport)
 			return
@@ -363,8 +363,9 @@
 	}
 
 
-	// Videos sometimes stop at the start after a long day of playing, and this tells which part paused them
-	function noticeLonePause(player, video, state) {
+	// YouTube pauses a long session to ask whether anyone still listens, and WebKit sometimes stops a video at its
+	// start, so a pause the app never asked for is logged with what caused it and played on
+	function undoLonePause(player, video, state) {
 		const previous = lastState
 		lastState = state
 		if (state !== PAUSED || previous === PAUSED || isPausing)
@@ -374,6 +375,7 @@
 			+ `after state ${previous}, starting over ${video === startingOver}, media paused ${media?.paused}, `
 			+ `ready ${media?.readyState}, network ${media?.networkState}, error ${media?.error?.code}, `
 			+ `idle ${Math.round((Date.now() - window._lact) / 1000)} s`})
+		player.playVideo()
 	}
 
 
