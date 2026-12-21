@@ -39,15 +39,36 @@ static void follow_text(GtkEditable *search, SearchTitle *search_title) {
 }
 
 
-static void leave_search(GtkEventControllerFocus *focus, SearchTitle *search_title) {
-	if (!*gtk_editable_get_text(GTK_EDITABLE(search_title->search)))
+static gboolean is_within(GtkWidget *widget, GtkWidget *area) {
+	return area && widget && (widget == area || gtk_widget_is_ancestor(widget, area));
+}
+
+
+/* An empty search closes once the keyboard goes anywhere but the field or its results */
+static void follow_focus(GtkRoot *root, GParamSpec *spec, GtkWidget *stack) {
+	SearchTitle *search_title = g_object_get_data(G_OBJECT(stack), "search-title");
+	GtkWidget *focus = gtk_root_get_focus(root);
+
+	if (!is_open(search_title) || *gtk_editable_get_text(GTK_EDITABLE(search_title->search)))
+		return;
+	if (!is_within(focus, search_title->search) && !is_within(focus, search_title->results))
 		close_search(search_title);
 }
 
 
+static void watch_focus(GtkWidget *search, SearchTitle *search_title) {
+	g_signal_connect_object(gtk_widget_get_root(search), "notify::focus-widget", G_CALLBACK(follow_focus),
+		search_title->stack, 0);
+}
+
+
+static void stop_watching_focus(GtkWidget *search, SearchTitle *search_title) {
+	g_signal_handlers_disconnect_by_data(gtk_widget_get_root(search), search_title->stack);
+}
+
+
 SearchTitle *create_search_title(GtkWidget *title, const char *name) {
-	SearchTitle *search_title = g_new(SearchTitle, 1);
-	GtkEventController *focus = gtk_event_controller_focus_new();
+	SearchTitle *search_title = g_new0(SearchTitle, 1);
 
 	search_title->search = gtk_search_entry_new();
 	gtk_search_entry_set_placeholder_text(GTK_SEARCH_ENTRY(search_title->search), name);
@@ -55,8 +76,8 @@ SearchTitle *create_search_title(GtkWidget *title, const char *name) {
 	gtk_widget_add_css_class(search_title->search, "title-search");
 	g_signal_connect(search_title->search, "stop-search", G_CALLBACK(stop_search), search_title);
 	g_signal_connect(search_title->search, "changed", G_CALLBACK(follow_text), search_title);
-	g_signal_connect(focus, "leave", G_CALLBACK(leave_search), search_title);
-	gtk_widget_add_controller(search_title->search, focus);
+	g_signal_connect(search_title->search, "realize", G_CALLBACK(watch_focus), search_title);
+	g_signal_connect(search_title->search, "unrealize", G_CALLBACK(stop_watching_focus), search_title);
 
 	search_title->stack = gtk_stack_new();
 	gtk_stack_set_transition_duration(GTK_STACK(search_title->stack), SEARCH_SLIDE_MS);

@@ -7,6 +7,8 @@
 typedef struct {
 	/* The header's title widget, the search field in it and the button for the header's end */
 	GtkWidget *stack, *search, *button;
+	/* What the search shows, where the user may click without an empty search closing, or NULL */
+	GtkWidget *results;
 } SearchTitle;
 
 /* The title stack owns the returned struct */
