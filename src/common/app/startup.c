@@ -146,6 +146,9 @@ static void start_up(GApplication *application) {
 	gtk_window_set_default_icon_name(current_setup->identity.id);
 	/* AdwApplication loads the program's own style.css from its resources, so only the shared one is added here */
 	load_core_style();
+	/* AdwApplication finds the program's own icons in its resources, so only the shared ones are added here */
+	gtk_icon_theme_add_resource_path(gtk_icon_theme_get_for_display(gdk_display_get_default()),
+		CORE_RESOURCES "/icons");
 	match_button_press_areas();
 	add_shell_actions(application);
 	if (current_setup->start_up)

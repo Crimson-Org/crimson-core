@@ -3,6 +3,8 @@
 	<gresource prefix="/io/github/CrimsonOrg/CrimsonCore">
 		<file>common.css</file>
 		<file>grain.png</file>
+		<file>icons/scalable/actions/crimson-attach-symbolic.svg</file>
+		<file>icons/scalable/actions/crimson-send-symbolic.svg</file>
 		<file>themes/blitz.xml</file>
 		<file>themes/catppuccin-latte.xml</file>
 		<file>themes/catppuccin-mocha.xml</file>
