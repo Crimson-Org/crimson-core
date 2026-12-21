@@ -26,6 +26,10 @@
 	 * and events on soft pills */
 	--chat-wall: color-mix(in srgb, var(--accent-bg-color) 4%, var(--sidebar-bg-color));
 	--pill-bg: color-mix(in srgb, var(--window-fg-color) 32%, transparent);
+	/* A rail of servers or communities takes the title bar's colour, so the two frame the window together, and faint
+	 * lines part it and the chat from their neighbours */
+	--rail-bg: var(--headerbar-bg-color);
+	--divider: alpha(currentColor, 0.08);
 }
 
 @keyframes pop-in {
@@ -141,4 +145,11 @@
 		transparent 55%);
 	background-repeat: repeat, no-repeat, no-repeat;
 	background-size: 128px 128px, auto, auto;
+}
+
+/* The search field that slides into a header's title */
+.title-search {
+	min-height: 38px;
+	border-radius: var(--pill-radius);
+	background-color: alpha(currentColor, 0.08);
 }
