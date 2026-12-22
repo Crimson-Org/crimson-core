@@ -23,7 +23,22 @@ static void set_width(SidebarHandle *sidebar, int width) {
 	} else {
 		crimson_panes_set_sidebar_width(CRIMSON_PANES(sidebar->split), sidebar->width);
 	}
-	gtk_widget_set_margin_start(sidebar->handle, sidebar->width - HANDLE_PIXELS / 2);
+}
+
+
+static int get_shown_width(SidebarHandle *sidebar) {
+	return ADW_IS_OVERLAY_SPLIT_VIEW(sidebar->split) ? sidebar->width
+		: crimson_panes_get_sidebar_width(CRIMSON_PANES(sidebar->split));
+}
+
+
+static gboolean place_handle(GtkOverlay *overlay, GtkWidget *handle, GdkRectangle *place, SidebarHandle *sidebar) {
+	int width = gtk_widget_get_width(sidebar->split), x = get_shown_width(sidebar) - HANDLE_PIXELS / 2;
+
+	if (gtk_widget_get_direction(handle) == GTK_TEXT_DIR_RTL)
+		x = width - x - HANDLE_PIXELS;
+	*place = (GdkRectangle){x, 0, HANDLE_PIXELS, gtk_widget_get_height(sidebar->split)};
+	return TRUE;
 }
 
 
@@ -53,7 +68,7 @@ static void start_drag(GtkGestureDrag *drag, double x, double y, SidebarHandle *
 		return;
 	}
 	gtk_gesture_set_state(GTK_GESTURE(drag), GTK_EVENT_SEQUENCE_CLAIMED);
-	sidebar->drag_start = sidebar->width;
+	sidebar->drag_start = get_shown_width(sidebar);
 	sidebar->is_dragging = TRUE;
 }
 
@@ -90,8 +105,6 @@ static GtkWidget *attach_handle(GtkWidget *split, int width, int minimum, int ma
 	SidebarHandle *sidebar = g_new0(SidebarHandle, 1);
 	*sidebar = (SidebarHandle){split, gtk_box_new(GTK_ORIENTATION_VERTICAL, 0), width, minimum, maximum, 0, FALSE,
 		resized, data};
-	gtk_widget_set_size_request(sidebar->handle, HANDLE_PIXELS, -1);
-	gtk_widget_set_halign(sidebar->handle, GTK_ALIGN_START);
 	gtk_widget_set_cursor_from_name(sidebar->handle, "col-resize");
 	gtk_widget_add_css_class(sidebar->handle, "sidebar-handle");
 	GtkGesture *drag = gtk_gesture_drag_new();
@@ -103,6 +116,7 @@ static GtkWidget *attach_handle(GtkWidget *split, int width, int minimum, int ma
 	gtk_widget_add_controller(overlay, GTK_EVENT_CONTROLLER(drag));
 	gtk_overlay_set_child(GTK_OVERLAY(overlay), GTK_WIDGET(split));
 	gtk_overlay_add_overlay(GTK_OVERLAY(overlay), sidebar->handle);
+	g_signal_connect(overlay, "get-child-position", G_CALLBACK(place_handle), sidebar);
 	g_object_set_data_full(G_OBJECT(overlay), "sidebar-handle", sidebar, free_handle);
 	g_object_add_weak_pointer(G_OBJECT(split), (gpointer *)&sidebar->split);
 	g_signal_connect_swapped(split, "notify::collapsed", G_CALLBACK(update_handle), sidebar);

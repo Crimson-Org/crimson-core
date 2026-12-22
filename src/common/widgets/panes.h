@@ -14,4 +14,6 @@ void crimson_panes_set_collapsed(CrimsonPanes *panes, gboolean is_collapsed);
 gboolean crimson_panes_get_show_content(CrimsonPanes *panes);
 /* Picks the page collapsed panes show, sliding to it, and is kept for when they collapse again */
 void crimson_panes_set_show_content(CrimsonPanes *panes, gboolean shows_content);
+/* The width the side panel has now, which is less than the one it was set to where the content needs the room */
+int crimson_panes_get_sidebar_width(CrimsonPanes *panes);
 void crimson_panes_set_sidebar_width(CrimsonPanes *panes, int width);

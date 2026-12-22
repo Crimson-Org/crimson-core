@@ -120,9 +120,8 @@ static void measure_panes(GtkWidget *widget, GtkOrientation orientation, int for
 	gtk_widget_measure(panes->sidebar, orientation, -1, &sidebar_minimum, &sidebar_natural, NULL, NULL);
 	gtk_widget_measure(panes->content, orientation, -1, &content_minimum, &content_natural, NULL, NULL);
 	if (orientation == GTK_ORIENTATION_HORIZONTAL && !panes->is_collapsed) {
-		int sidebar_width = MAX(sidebar_minimum, panes->sidebar_width);
-		*minimum = sidebar_width + content_minimum;
-		*natural = sidebar_width + content_natural;
+		*minimum = sidebar_minimum + content_minimum;
+		*natural = MAX(sidebar_minimum, panes->sidebar_width) + content_natural;
 		return;
 	}
 	*minimum = MAX(sidebar_minimum, content_minimum);
@@ -148,9 +147,10 @@ static void allocate_panes(GtkWidget *widget, int width, int height, int baselin
 		place_pane(panes->content, width - offset, width, width, height);
 		return;
 	}
-	int sidebar_minimum;
+	int sidebar_minimum, content_minimum;
 	gtk_widget_measure(panes->sidebar, GTK_ORIENTATION_HORIZONTAL, -1, &sidebar_minimum, NULL, NULL, NULL);
-	int sidebar_width = MIN(MAX(sidebar_minimum, panes->sidebar_width), width);
+	gtk_widget_measure(panes->content, GTK_ORIENTATION_HORIZONTAL, -1, &content_minimum, NULL, NULL, NULL);
+	int sidebar_width = MAX(sidebar_minimum, MIN(panes->sidebar_width, width - content_minimum));
 	place_pane(panes->sidebar, 0, sidebar_width, width, height);
 	place_pane(panes->content, sidebar_width, width - sidebar_width, width, height);
 }
@@ -284,6 +284,11 @@ void crimson_panes_set_show_content(CrimsonPanes *panes, gboolean shows_content)
 	else
 		set_progress(shows_content ? 1 : 0, panes);
 	g_object_notify_by_pspec(G_OBJECT(panes), properties[PROPERTY_SHOW_CONTENT]);
+}
+
+
+int crimson_panes_get_sidebar_width(CrimsonPanes *panes) {
+	return gtk_widget_get_width(panes->sidebar);
 }
 
 

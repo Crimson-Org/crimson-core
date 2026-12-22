@@ -3,8 +3,10 @@
 
 static void remember_press(GtkGestureClick *click, int presses, double x, double y, GWeakRef *pressed) {
 	GtkWidget *window = gtk_event_controller_get_widget(GTK_EVENT_CONTROLLER(click));
+	GtkWidget *widget = gtk_widget_pick(window, x, y, GTK_PICK_DEFAULT);
 
-	g_weak_ref_set(pressed, gtk_widget_pick(window, x, y, GTK_PICK_DEFAULT));
+	/* The edge that resizes a window lies just outside its content */
+	g_weak_ref_set(pressed, widget ? widget : window);
 }
 
 
@@ -42,7 +44,6 @@ static void follow_window(GtkApplication *application, GtkWindow *window, gpoint
 
 	g_weak_ref_init(pressed, NULL);
 	g_object_set_data_full(G_OBJECT(window), "pressed", pressed, free_pressed);
-	gtk_gesture_single_set_button(GTK_GESTURE_SINGLE(click), 0);
 	gtk_event_controller_set_propagation_phase(GTK_EVENT_CONTROLLER(click), GTK_PHASE_CAPTURE);
 	g_signal_connect(click, "pressed", G_CALLBACK(remember_press), pressed);
 	g_signal_connect(motion, "enter", G_CALLBACK(let_go), pressed);
