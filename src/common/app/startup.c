@@ -177,7 +177,8 @@ int run_application(const ApplicationSetup *setup, int argument_count, char **ar
 	g_autoptr(AdwApplication) application = adw_application_new(setup->identity.id, G_APPLICATION_HANDLES_OPEN);
 	g_signal_connect(application, "startup", G_CALLBACK(start_up), NULL);
 	g_signal_connect(application, "activate", G_CALLBACK(setup->activate), NULL);
-	g_signal_connect(application, "open", G_CALLBACK(setup->open), NULL);
+	if (setup->open)
+		g_signal_connect(application, "open", G_CALLBACK(setup->open), NULL);
 	g_signal_connect(application, "handle-local-options", G_CALLBACK(handle_local_options), NULL);
 	const GOptionEntry version_option[] = {
 		{"version", 'v', 0, G_OPTION_ARG_NONE, NULL, "Print the version", NULL},

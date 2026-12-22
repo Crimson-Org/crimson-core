@@ -14,9 +14,8 @@
 /* A click or key whose result takes longer than this to reach the screen is written down on its own */
 #define SLOW_RESPONSE_MICROSECONDS (100 * G_TIME_SPAN_MILLISECOND)
 
-/* The window checks in this often, and a check this late means it could not answer or draw in the meantime */
-#define HEARTBEAT_MILLISECONDS 100
-#define HELD_MICROSECONDS (250 * G_TIME_SPAN_MILLISECOND)
+/* A stretch of work this long keeps the window from drawing at least one frame at 60 Hz */
+#define HELD_MICROSECONDS (16 * G_TIME_SPAN_MILLISECOND)
 #define RECORD_KEY "frame-record"
 
 /* What one window has drawn since its last summary */
@@ -95,20 +94,16 @@ static void finish_frame(GdkFrameClock *clock, FrameRecord *record) {
 }
 
 
-/* A late check means the main thread was busy, which freezes the window however few frames it was asked for */
-static gboolean check_heartbeat(gpointer data) {
-	gint64 *last_beat = data;
-	gint64 now = g_get_monotonic_time();
-	gint64 late = now - *last_beat - HEARTBEAT_MILLISECONDS * G_TIME_SPAN_MILLISECOND;
-	if (late > HELD_MICROSECONDS)
-		g_debug("Window held up for %.0f ms", to_milliseconds(late));
-	*last_beat = now;
-	return G_SOURCE_CONTINUE;
-}
+/* The main thread works from the end of one wait to the start of the next, and nothing draws or answers meanwhile */
+static int wait_for_work(GPollFD *files, guint count, int timeout) {
+	static gint64 work_start;
+	gint64 work = work_start ? g_get_monotonic_time() - work_start : 0;
 
-
-static void stop_heartbeat(GtkWidget *window, gpointer heartbeat) {
-	g_source_remove(GPOINTER_TO_UINT(heartbeat));
+	if (work > HELD_MICROSECONDS)
+		g_debug("Window held up for %.0f ms", to_milliseconds(work));
+	int ready = g_poll(files, count, timeout);
+	work_start = g_get_monotonic_time();
+	return ready;
 }
 
 
@@ -139,8 +134,5 @@ void watch_frame_rate(GtkWidget *window) {
 	gtk_event_controller_set_propagation_phase(input, GTK_PHASE_CAPTURE);
 	g_signal_connect(input, "event", G_CALLBACK(note_input), record);
 	gtk_widget_add_controller(window, input);
-	gint64 *last_beat = g_new(gint64, 1);
-	*last_beat = g_get_monotonic_time();
-	guint heartbeat = g_timeout_add_full(G_PRIORITY_HIGH, HEARTBEAT_MILLISECONDS, check_heartbeat, last_beat, g_free);
-	g_signal_connect(window, "destroy", G_CALLBACK(stop_heartbeat), GUINT_TO_POINTER(heartbeat));
+	g_main_context_set_poll_func(NULL, wait_for_work);
 }

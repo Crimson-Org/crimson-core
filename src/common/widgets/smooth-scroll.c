@@ -15,7 +15,7 @@
 typedef struct {
 	GtkAdjustment *adjustment;
 	AdwAnimation *animation;
-	double distance, moved;
+	double distance, moved, value;
 } Glide;
 
 
@@ -31,9 +31,14 @@ static void free_glide(gpointer data) {
 
 static void set_scroll_value(double moved, gpointer data) {
 	Glide *glide = data;
-	double value = gtk_adjustment_get_value(glide->adjustment) + moved - glide->moved;
+	double value = gtk_adjustment_get_value(glide->adjustment);
+
+	/* A list rounds each position it gets, which would add up over a glide */
+	if (fabs(value - glide->value) >= 1)
+		glide->value = value;
+	glide->value += moved - glide->moved;
 	glide->moved = moved;
-	gtk_adjustment_set_value(glide->adjustment, value);
+	gtk_adjustment_set_value(glide->adjustment, glide->value);
 }
 
 
@@ -63,8 +68,8 @@ static void glide_to(Glide *glide, double goal, guint duration) {
 	GtkAdjustment *adjustment = glide->adjustment;
 	double maximum = gtk_adjustment_get_upper(adjustment) - gtk_adjustment_get_page_size(adjustment);
 	adw_animation_pause(glide->animation);
-	glide->distance = CLAMP(goal, gtk_adjustment_get_lower(adjustment), MAX(maximum, 0))
-		- gtk_adjustment_get_value(adjustment);
+	glide->value = gtk_adjustment_get_value(adjustment);
+	glide->distance = CLAMP(goal, gtk_adjustment_get_lower(adjustment), MAX(maximum, 0)) - glide->value;
 	glide->moved = 0;
 	adw_timed_animation_set_value_to(ADW_TIMED_ANIMATION(glide->animation), glide->distance);
 	adw_timed_animation_set_duration(ADW_TIMED_ANIMATION(glide->animation), duration);
@@ -104,7 +109,9 @@ static gboolean scroll_wheel(GtkEventControllerScroll *controller, double delta_
 	if (delta == 0 || !can_scroll(scroller, is_horizontal))
 		return GDK_EVENT_PROPAGATE;
 	Glide *glide = get_glide(scroller, is_horizontal);
-	double start = gtk_adjustment_get_value(glide->adjustment) + (is_gliding(glide) ? glide->distance - glide->moved : 0);
+	double rest = is_gliding(glide) ? glide->distance - glide->moved : 0;
+	/* A step the other way turns around at once */
+	double start = gtk_adjustment_get_value(glide->adjustment) + (rest * delta > 0 ? rest : 0);
 	double step = pow(gtk_adjustment_get_page_size(glide->adjustment), WHEEL_STEP_POWER);
 	glide_to(glide, start + delta * step, WHEEL_DURATION);
 	return GDK_EVENT_STOP;
