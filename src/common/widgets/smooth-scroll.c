@@ -10,11 +10,12 @@
 #define VERTICAL_GLIDE_KEY "vertical-glide"
 #define HORIZONTAL_GLIDE_KEY "horizontal-glide"
 
-/* The one running glide along one direction of a scroller and where it is heading */
+/* The one running glide along one direction of a scroller. It moves by a distance, never to a position, since a list
+ * that gets rows above the view during the glide moves all its positions */
 typedef struct {
 	GtkAdjustment *adjustment;
 	AdwAnimation *animation;
-	double goal;
+	double distance, moved;
 } Glide;
 
 
@@ -28,8 +29,11 @@ static void free_glide(gpointer data) {
 }
 
 
-static void set_scroll_value(double value, gpointer adjustment) {
-	gtk_adjustment_set_value(adjustment, value);
+static void set_scroll_value(double moved, gpointer data) {
+	Glide *glide = data;
+	double value = gtk_adjustment_get_value(glide->adjustment) + moved - glide->moved;
+	glide->moved = moved;
+	gtk_adjustment_set_value(glide->adjustment, value);
 }
 
 
@@ -42,7 +46,7 @@ static Glide *get_glide(GtkScrolledWindow *scroller, gboolean is_horizontal) {
 	/* The glide keeps the adjustment it started with, even when the scroller is given another one */
 	glide->adjustment = g_object_ref(is_horizontal ? gtk_scrolled_window_get_hadjustment(scroller)
 		: gtk_scrolled_window_get_vadjustment(scroller));
-	AdwAnimationTarget *target = adw_callback_animation_target_new(set_scroll_value, glide->adjustment, NULL);
+	AdwAnimationTarget *target = adw_callback_animation_target_new(set_scroll_value, glide, NULL);
 	glide->animation = adw_timed_animation_new(GTK_WIDGET(scroller), 0, 0, WHEEL_DURATION, target);
 	adw_timed_animation_set_easing(ADW_TIMED_ANIMATION(glide->animation), ADW_EASE_OUT_CUBIC);
 	g_object_set_data_full(G_OBJECT(scroller), key, glide, free_glide);
@@ -58,10 +62,11 @@ static gboolean is_gliding(Glide *glide) {
 static void glide_to(Glide *glide, double goal, guint duration) {
 	GtkAdjustment *adjustment = glide->adjustment;
 	double maximum = gtk_adjustment_get_upper(adjustment) - gtk_adjustment_get_page_size(adjustment);
-	glide->goal = CLAMP(goal, gtk_adjustment_get_lower(adjustment), MAX(maximum, 0));
 	adw_animation_pause(glide->animation);
-	adw_timed_animation_set_value_from(ADW_TIMED_ANIMATION(glide->animation), gtk_adjustment_get_value(adjustment));
-	adw_timed_animation_set_value_to(ADW_TIMED_ANIMATION(glide->animation), glide->goal);
+	glide->distance = CLAMP(goal, gtk_adjustment_get_lower(adjustment), MAX(maximum, 0))
+		- gtk_adjustment_get_value(adjustment);
+	glide->moved = 0;
+	adw_timed_animation_set_value_to(ADW_TIMED_ANIMATION(glide->animation), glide->distance);
 	adw_timed_animation_set_duration(ADW_TIMED_ANIMATION(glide->animation), duration);
 	adw_animation_play(glide->animation);
 }
@@ -99,7 +104,7 @@ static gboolean scroll_wheel(GtkEventControllerScroll *controller, double delta_
 	if (delta == 0 || !can_scroll(scroller, is_horizontal))
 		return GDK_EVENT_PROPAGATE;
 	Glide *glide = get_glide(scroller, is_horizontal);
-	double start = is_gliding(glide) ? glide->goal : gtk_adjustment_get_value(glide->adjustment);
+	double start = gtk_adjustment_get_value(glide->adjustment) + (is_gliding(glide) ? glide->distance - glide->moved : 0);
 	double step = pow(gtk_adjustment_get_page_size(glide->adjustment), WHEEL_STEP_POWER);
 	glide_to(glide, start + delta * step, WHEEL_DURATION);
 	return GDK_EVENT_STOP;
