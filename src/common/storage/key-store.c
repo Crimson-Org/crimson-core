@@ -10,6 +10,22 @@
 #define SHARED_FILE_MODE 0666
 
 
+/* A key file on its way to the disk */
+typedef struct {
+	char *path, *text;
+	gboolean is_private;
+} WaitingFile;
+
+static struct {
+	GMutex lock;
+	GCond finished;
+	GQueue waiting;
+	/* Those waiting and the one being written */
+	guint unfinished;
+	GThreadPool *writer;
+} saving;
+
+
 char *get_config_file_path(const char *file_name) {
 	return g_build_filename(g_get_user_config_dir(), get_application_identity()->slug, file_name, NULL);
 }
@@ -60,7 +76,16 @@ void make_file_private(const char *path) {
 }
 
 
+void finish_saving(void) {
+	g_mutex_lock(&saving.lock);
+	while (saving.unfinished > 0)
+		g_cond_wait(&saving.finished, &saving.lock);
+	g_mutex_unlock(&saving.lock);
+}
+
+
 GKeyFile *load_key_file(const char *path, GKeyFileFlags flags) {
+	finish_saving();
 	GKeyFile *file = g_key_file_new();
 	g_autoptr(GError) error = NULL;
 	/* A file that is there but cannot be read is replaced by the defaults on the next save, so that is said */
@@ -91,19 +116,56 @@ gboolean save_text_file(const char *path, const char *text, gboolean is_private)
 }
 
 
-static gboolean write_key_file(GKeyFile *file, const char *path, gboolean is_private) {
+static void write_next_file(gpointer data, gpointer user_data) {
+	g_mutex_lock(&saving.lock);
+	WaitingFile *next = g_queue_pop_head(&saving.waiting);
+	g_mutex_unlock(&saving.lock);
+	save_text_file(next->path, next->text, next->is_private);
+	g_free(next->path);
+	g_free(next->text);
+	g_free(next);
+	g_mutex_lock(&saving.lock);
+	saving.unfinished--;
+	g_cond_broadcast(&saving.finished);
+	g_mutex_unlock(&saving.lock);
+}
+
+
+static gint compare_path(gconstpointer waiting, gconstpointer path) {
+	return strcmp(((const WaitingFile *)waiting)->path, path);
+}
+
+
+/* One thread writes them all, so a later save of a file never lands before an earlier one. A file saved again before
+ * its turn is written once, as it is last */
+static void write_key_file(GKeyFile *file, const char *path, gboolean is_private) {
 	g_autofree char *text = g_key_file_to_data(file, NULL, NULL);
-	return save_text_file(path, text, is_private);
+	g_mutex_lock(&saving.lock);
+	GList *same = g_queue_find_custom(&saving.waiting, path, compare_path);
+	if (same) {
+		WaitingFile *waiting = same->data;
+		g_free(waiting->text);
+		waiting->text = g_steal_pointer(&text);
+	} else {
+		WaitingFile *waiting = g_new(WaitingFile, 1);
+		*waiting = (WaitingFile){g_strdup(path), g_steal_pointer(&text), is_private};
+		g_queue_push_tail(&saving.waiting, waiting);
+		saving.unfinished++;
+		if (!saving.writer)
+			saving.writer = g_thread_pool_new(write_next_file, NULL, 1, FALSE, NULL);
+		g_thread_pool_push(saving.writer, &saving, NULL);
+	}
+	g_mutex_unlock(&saving.lock);
 }
 
 
-gboolean save_key_file(GKeyFile *file, const char *path) {
-	return write_key_file(file, path, FALSE);
+void save_key_file(GKeyFile *file, const char *path) {
+	write_key_file(file, path, FALSE);
 }
 
 
-gboolean save_private_key_file(GKeyFile *file, const char *path) {
-	return write_key_file(file, path, TRUE);
+void save_private_key_file(GKeyFile *file, const char *path) {
+	write_key_file(file, path, TRUE);
 }
 
 

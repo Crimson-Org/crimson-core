@@ -4,6 +4,7 @@
 #include "common/widgets/button-presses.h"
 #include "common/app/frame-rate.h"
 #include "common/app/log.h"
+#include "common/storage/key-store.h"
 #include "common/widgets/dialogs.h"
 #include "common/widgets/spacing.h"
 
@@ -188,6 +189,7 @@ int run_application(const ApplicationSetup *setup, int argument_count, char **ar
 	if (setup->parameter_summary)
 		g_application_set_option_context_parameter_string(G_APPLICATION(application), setup->parameter_summary);
 	int status = g_application_run(G_APPLICATION(application), argument_count, arguments);
+	finish_saving();
 	stop_session_log();
 	return status;
 }

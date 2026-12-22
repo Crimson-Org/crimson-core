@@ -24,10 +24,13 @@ void mark_file_used(const char *path);
 
 /* Returns an empty file when the path is missing or unreadable, so callers keep their defaults */
 GKeyFile *load_key_file(const char *path, GKeyFileFlags flags);
-/* Both write the whole file or nothing, and say why when they could not */
-gboolean save_key_file(GKeyFile *file, const char *path);
+/* Both write the whole file or nothing, and say in the log when they could not. They return at once and write in the
+ * order they were asked, since a busy disk may take many seconds and the window must never wait for it */
+void save_key_file(GKeyFile *file, const char *path);
 /* For files only this user may read from their first byte, such as a saved sign in */
-gboolean save_private_key_file(GKeyFile *file, const char *path);
+void save_private_key_file(GKeyFile *file, const char *path);
+/* Waits until every key file asked for is written, such as before the program ends */
+void finish_saving(void);
 /* Write bytes or text whole or not at all, making the folder, readable by this user alone when private, and say in
  * the log when they could not. Any thread may call them, so a file can be written away from the window */
 gboolean save_file_bytes(const char *path, const void *data, gsize length, gboolean is_private);
