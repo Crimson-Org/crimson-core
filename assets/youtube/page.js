@@ -3,11 +3,9 @@
 (() => {
 	const READY_CHECK_MILLISECONDS = 100
 	const WATCH_MILLISECONDS = 250
-	const PLAYING = 1
 	const PAUSED = 2
-	const BUFFERING = 3
-	// A video this close to the start counts as starting over
-	const START_SECONDS = 1
+	// YouTube takes a start of 0 as none given, and resumes long videos where they were last stopped
+	const EARLIEST_START_SECONDS = 0.001
 	const YOUTUBE_CLIENT = {clientName: 'WEB', clientVersion: '2.20250101.00.00'}
 	const VIDEO_CLASS = 'crimson-video'
 	const VIDEO_STYLE_ID = 'crimson-video-style'
@@ -234,10 +232,6 @@
 	}
 
 
-	// YouTube resumes long videos where they were last stopped, so a video that should start over plays at no
-	// volume until it is back at the start, since the player will not start a muted video at all
-	let startingOver = ''
-	let hasSoughtStart = false
 	// The volume the app asked for, which the page puts back whenever YouTube applies its own remembered one
 	let wantedVolume = -1
 	// Whether the last pause came from the app, since the app owns play and pause and any other pause is undone
@@ -250,44 +244,22 @@
 	async function play(id, volume, start) {
 		hasAskedToPlay = true
 		const player = await waitForPlayer()
-		const isStartingOver = start === 0
-		startingOver = isStartingOver ? id : ''
-		hasSoughtStart = false
 		isPausing = false
 		wantedVolume = volume
 		player.unMute()
-		if (start > 0)
-			player.loadVideoById(id, start)
+		if (start >= 0)
+			player.loadVideoById(id, Math.max(start, EARLIEST_START_SECONDS))
 		else
 			player.loadVideoById(id)
-		player.setVolume(isStartingOver ? 0 : volume)
+		player.setVolume(volume)
 		// The app chooses what plays next, so YouTube never moves on to a video of its own when one ends
 		player.setAutonav?.(false)
 		player.playVideo()
 	}
 
 
-	// Only a playing video counts, since while it buffers it still sits at the start before YouTube jumps ahead
-	function startOver(player, video, state, time) {
-		if (video !== startingOver)
-			return
-		// Loading a video brings back YouTube's own volume, so it is held at none on every check
-		player.setVolume(0)
-		if (state !== PLAYING)
-			return
-		if (time > START_SECONDS) {
-			if (!hasSoughtStart)
-				player.seekTo(0, true)
-			hasSoughtStart = true
-			return
-		}
-		startingOver = ''
-		player.setVolume(wantedVolume)
-	}
-
-
 	function keepVolume(player) {
-		if (startingOver || wantedVolume < 0 || player.getVolume?.() === wantedVolume)
+		if (wantedVolume < 0 || player.getVolume?.() === wantedVolume)
 			return
 		player.setVolume(wantedVolume)
 	}
@@ -346,13 +318,6 @@
 			duration: player.getDuration?.() ?? 0,
 			...page.describePlayer?.(player, video),
 		}
-		// A video still on its way back to the start shows as loading at the start, so the app turns from spinner
-		// to pause once, when the video really plays from the beginning
-		if (report.video === startingOver) {
-			report.time = 0
-			report.state = BUFFERING
-		}
-		startOver(player, report.video, state, player.getCurrentTime?.() ?? 0)
 		keepVolume(player)
 		undoLonePause(player, report.video, state)
 		const key = JSON.stringify(report)
@@ -372,7 +337,7 @@
 			return
 		const media = player.querySelector('video')
 		send({type: 'warning', message: `Video ${video} paused without being asked, at ${player.getCurrentTime?.()} s, `
-			+ `after state ${previous}, starting over ${video === startingOver}, media paused ${media?.paused}, `
+			+ `after state ${previous}, media paused ${media?.paused}, `
 			+ `ready ${media?.readyState}, network ${media?.networkState}, error ${media?.error?.code}, `
 			+ `idle ${Math.round((Date.now() - window._lact) / 1000)} s`})
 		player.playVideo()
@@ -403,8 +368,7 @@
 		seek: seconds => getPlayer()?.seekTo(seconds, true),
 		setVolume: volume => {
 			wantedVolume = volume
-			if (!startingOver)
-				getPlayer()?.setVolume(volume)
+			getPlayer()?.setVolume(volume)
 		},
 		// The app's own script sets this to add its own fields to each player report
 		describePlayer: undefined,
