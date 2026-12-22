@@ -6,6 +6,9 @@
  * Ctrl and the wheel pass through untouched, so a program can zoom with them */
 void add_smooth_scrolling(GtkScrolledWindow *scroller);
 
+/* Moves a smooth scroller twice as far for each wheel step, for long lists that people scroll all the time */
+void lengthen_wheel_steps(GtkScrolledWindow *scroller);
+
 /* Eases the view to a vertical position, replacing any glide already running */
 void glide_scroller(GtkScrolledWindow *scroller, double goal, guint duration);
 

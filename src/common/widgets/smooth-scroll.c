@@ -7,8 +7,10 @@
 #define WHEEL_DURATION 240
 /* GTK scrolls this power of the page size for one wheel step */
 #define WHEEL_STEP_POWER (2.0 / 3.0)
+#define LONG_STEP_SCALE 2
 #define VERTICAL_GLIDE_KEY "vertical-glide"
 #define HORIZONTAL_GLIDE_KEY "horizontal-glide"
+#define LONG_STEPS_KEY "long-wheel-steps"
 
 /* The one running glide along one direction of a scroller. It moves by a distance, never to a position, since a list
  * that gets rows above the view during the glide moves all its positions */
@@ -113,8 +115,15 @@ static gboolean scroll_wheel(GtkEventControllerScroll *controller, double delta_
 	/* A step the other way turns around at once */
 	double start = gtk_adjustment_get_value(glide->adjustment) + (rest * delta > 0 ? rest : 0);
 	double step = pow(gtk_adjustment_get_page_size(glide->adjustment), WHEEL_STEP_POWER);
+	if (g_object_get_data(G_OBJECT(scroller), LONG_STEPS_KEY))
+		step *= LONG_STEP_SCALE;
 	glide_to(glide, start + delta * step, WHEEL_DURATION);
 	return GDK_EVENT_STOP;
+}
+
+
+void lengthen_wheel_steps(GtkScrolledWindow *scroller) {
+	g_object_set_data(G_OBJECT(scroller), LONG_STEPS_KEY, GINT_TO_POINTER(TRUE));
 }
 
 
