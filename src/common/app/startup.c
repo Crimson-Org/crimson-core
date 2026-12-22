@@ -7,6 +7,7 @@
 #include "common/storage/key-store.h"
 #include "common/widgets/dialogs.h"
 #include "common/widgets/spacing.h"
+#include "common/window/lost-releases.h"
 
 #define COMMON_STYLE "common.css"
 
@@ -151,6 +152,7 @@ static void start_up(GApplication *application) {
 	gtk_icon_theme_add_resource_path(gtk_icon_theme_get_for_display(gdk_display_get_default()),
 		CORE_RESOURCES "/icons");
 	match_button_press_areas();
+	let_go_of_lost_presses(GTK_APPLICATION(application));
 	add_shell_actions(application);
 	if (current_setup->start_up)
 		current_setup->start_up(application);
