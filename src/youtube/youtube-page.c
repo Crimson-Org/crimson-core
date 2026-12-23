@@ -50,6 +50,8 @@ struct YouTubePage {
 	WebKitUserContentManager *content;
 	WebKitWebView *view;
 	gboolean is_ready, is_video_shown;
+	/* Whether the app asked for a video yet, before which the page stays muted */
+	gboolean is_heard;
 	/* Requests the page had under way fail as its sign in is cleared, which says nothing worth showing */
 	gboolean is_signing_out;
 	YouTubeVideoDrawn video_drawn;
@@ -170,15 +172,23 @@ gboolean read_page_flag(JSCValue *object, const char *name) {
 }
 
 
+/* WebKit loses a mute change made while a page is on its way in, and never starts a muted video that is out of view,
+ * so the change waits until the page is ready */
+static void update_mute(YouTubePage *page) {
+	if (page->is_ready)
+		webkit_web_view_set_is_muted(page->view, !page->is_heard);
+}
+
+
 static void become_ready(YouTubePage *page, gboolean is_signed_in) {
 	g_autofree char *moment = g_strdup_printf("%s page ready", page->site->name);
 	note_startup_moment(moment);
 	page->is_ready = TRUE;
 	page->is_signing_out = FALSE;
 	page->retry_seconds = 0;
+	update_mute(page);
 	g_autoptr(GPtrArray) waiting = g_steal_pointer(&page->waiting_calls);
 	page->waiting_calls = g_ptr_array_new_with_free_func(free_page_call);
-	page->running_calls = g_ptr_array_new_with_free_func(free_page_call);
 	g_ptr_array_set_free_func(waiting, NULL);
 	for (guint index = 0; index < waiting->len; index++)
 		run_page_call(page, g_ptr_array_index(waiting, index));
@@ -555,8 +565,9 @@ static void open_player(YouTubePage *page, const char *video_id) {
 
 
 void play_youtube_video(YouTubePage *page, const char *video_id, int volume, double start_seconds) {
-	webkit_web_view_set_is_muted(page->view, FALSE);
+	page->is_heard = TRUE;
 	open_player(page, video_id);
+	update_mute(page);
 	call_youtube_page(page, "return crimsonPage.play(id, volume, start)", create_page_arguments(
 		"id", g_variant_new_string(video_id), "volume", g_variant_new_int32(volume),
 		"start", g_variant_new_double(start_seconds), NULL));
@@ -569,7 +580,8 @@ void pause_youtube_video(YouTubePage *page) {
 
 
 void resume_youtube_video(YouTubePage *page) {
-	webkit_web_view_set_is_muted(page->view, FALSE);
+	page->is_heard = TRUE;
+	update_mute(page);
 	call_youtube_page(page, "crimsonPage.resume()", NULL);
 }
 
