@@ -6,7 +6,7 @@
 /* The button shows once the view is this many screens down */
 #define SCREENS_BEFORE_BUTTON 1.0
 #define GLIDE_MILLISECONDS 360
-/* A plain arrow, the same as the button down to the latest message in Crimson Chat */
+/* A plain arrow, the same as the button down to the latest message in Crimson IRC */
 #define TOP_ICON "go-up-symbolic"
 #define SHOWN_CLASS "shown"
 
