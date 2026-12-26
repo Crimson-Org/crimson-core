@@ -1,3 +1,5 @@
+#include <adwaita.h>
+
 #include "common/widgets/search-title.h"
 
 #define SEARCH_SLIDE_MS 260
@@ -44,15 +46,25 @@ static gboolean is_within(GtkWidget *widget, GtkWidget *area) {
 }
 
 
-/* An empty search closes once the keyboard goes anywhere but the field or its results */
-static void follow_focus(GtkRoot *root, GParamSpec *spec, GtkWidget *stack) {
+/* An empty search closes once the keyboard goes elsewhere in the window, which a dialog over it is not */
+static gboolean check_focus(gpointer stack) {
 	SearchTitle *search_title = g_object_get_data(G_OBJECT(stack), "search-title");
-	GtkWidget *focus = gtk_root_get_focus(root);
+	GtkRoot *root = gtk_widget_get_root(stack);
+	GtkWidget *focus = root ? gtk_root_get_focus(root) : NULL;
 
-	if (!is_open(search_title) || *gtk_editable_get_text(GTK_EDITABLE(search_title->search)))
-		return;
+	if (!root || !is_open(search_title) || *gtk_editable_get_text(GTK_EDITABLE(search_title->search)))
+		return G_SOURCE_REMOVE;
+	if (!focus || gtk_widget_get_ancestor(focus, ADW_TYPE_DIALOG))
+		return G_SOURCE_REMOVE;
 	if (!is_within(focus, search_title->search) && !is_within(focus, search_title->results))
 		close_search(search_title);
+	return G_SOURCE_REMOVE;
+}
+
+
+/* One click may move the keyboard twice, such as to a page and back to the results, so only its last place counts */
+static void follow_focus(GtkRoot *root, GParamSpec *spec, GtkWidget *stack) {
+	g_idle_add_full(G_PRIORITY_HIGH_IDLE, check_focus, g_object_ref(stack), g_object_unref);
 }
 
 

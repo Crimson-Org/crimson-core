@@ -20,6 +20,8 @@ struct _CrimsonPanes {
 	int sidebar_width;
 	/* How far collapsed panes have slid toward the content, from 0 on the side panel to 1 on the content */
 	double progress;
+	/* How the content looked as it began to slide out, since it may change or empty at once, or NULL */
+	GdkPaintable *leaving;
 	AdwAnimation *slide;
 	AdwSwipeTracker *swipe;
 };
@@ -43,7 +45,17 @@ static void show_panes(CrimsonPanes *panes) {
 static void set_progress(double progress, gpointer data) {
 	CrimsonPanes *panes = data;
 	panes->progress = progress;
+	if (progress <= 0)
+		g_clear_object(&panes->leaving);
 	show_panes(panes);
+}
+
+
+static void hold_leaving(CrimsonPanes *panes) {
+	g_autoptr(GdkPaintable) content = gtk_widget_paintable_new(panes->content);
+	g_clear_object(&panes->leaving);
+	if (!panes->shows_content)
+		panes->leaving = gdk_paintable_get_current_image(content);
 }
 
 
@@ -78,6 +90,7 @@ static void end_swipe(AdwSwipeTracker *swipe, double velocity, double target, Cr
 	if (shows_content == panes->shows_content)
 		return;
 	panes->shows_content = shows_content;
+	hold_leaving(panes);
 	update_swipe(panes);
 	g_object_notify_by_pspec(G_OBJECT(panes), properties[PROPERTY_SHOW_CONTENT]);
 }
@@ -156,6 +169,22 @@ static void allocate_panes(GtkWidget *widget, int width, int height, int baselin
 }
 
 
+static void draw_panes(GtkWidget *widget, GtkSnapshot *snapshot) {
+	CrimsonPanes *panes = CRIMSON_PANES(widget);
+	graphene_point_t place;
+	gtk_widget_snapshot_child(widget, panes->sidebar, snapshot);
+	if (!panes->leaving || !gtk_widget_compute_point(panes->content, widget, graphene_point_zero(), &place)) {
+		gtk_widget_snapshot_child(widget, panes->content, snapshot);
+		return;
+	}
+	gtk_snapshot_save(snapshot);
+	gtk_snapshot_translate(snapshot, &place);
+	gdk_paintable_snapshot(panes->leaving, snapshot, gdk_paintable_get_intrinsic_width(panes->leaving),
+		gdk_paintable_get_intrinsic_height(panes->leaving));
+	gtk_snapshot_restore(snapshot);
+}
+
+
 static void follow_direction(GtkWidget *widget, GtkTextDirection previous) {
 	CrimsonPanes *panes = CRIMSON_PANES(widget);
 	adw_swipe_tracker_set_reversed(panes->swipe, gtk_widget_get_direction(widget) == GTK_TEXT_DIR_RTL);
@@ -185,6 +214,7 @@ static void set_property(GObject *object, guint id, const GValue *value, GParamS
 
 static void dispose_panes(GObject *object) {
 	CrimsonPanes *panes = CRIMSON_PANES(object);
+	g_clear_object(&panes->leaving);
 	g_clear_object(&panes->slide);
 	g_clear_object(&panes->swipe);
 	g_clear_pointer(&panes->sidebar, gtk_widget_unparent);
@@ -201,6 +231,7 @@ static void crimson_panes_class_init(CrimsonPanesClass *class) {
 	GtkWidgetClass *widget_class = GTK_WIDGET_CLASS(class);
 	widget_class->measure = measure_panes;
 	widget_class->size_allocate = allocate_panes;
+	widget_class->snapshot = draw_panes;
 	widget_class->direction_changed = follow_direction;
 	properties[PROPERTY_COLLAPSED] = g_param_spec_boolean("collapsed", NULL, NULL, FALSE,
 		G_PARAM_READWRITE | G_PARAM_STATIC_STRINGS | G_PARAM_EXPLICIT_NOTIFY);
@@ -259,6 +290,7 @@ void crimson_panes_set_collapsed(CrimsonPanes *panes, gboolean is_collapsed) {
 		return;
 	panes->is_collapsed = is_collapsed;
 	adw_animation_skip(panes->slide);
+	g_clear_object(&panes->leaving);
 	panes->progress = panes->shows_content ? 1 : 0;
 	style_panes(panes);
 	update_swipe(panes);
@@ -279,10 +311,12 @@ void crimson_panes_set_show_content(CrimsonPanes *panes, gboolean shows_content)
 		return;
 	panes->shows_content = shows_content;
 	update_swipe(panes);
-	if (panes->is_collapsed && gtk_widget_get_mapped(GTK_WIDGET(panes)))
+	if (panes->is_collapsed && gtk_widget_get_mapped(GTK_WIDGET(panes))) {
+		hold_leaving(panes);
 		slide_to(panes, shows_content ? 1 : 0, 0);
-	else
+	} else {
 		set_progress(shows_content ? 1 : 0, panes);
+	}
 	g_object_notify_by_pspec(G_OBJECT(panes), properties[PROPERTY_SHOW_CONTENT]);
 }
 
