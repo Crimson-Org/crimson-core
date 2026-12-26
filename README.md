@@ -28,6 +28,10 @@ Very long lines show in pieces, so a minified file opens without freezing and sa
 
 The panel icon shows or hides the window, and the icon's menu runs the app's actions.
 
+### Notifications
+
+Desktop notifications with a button, and with a field to answer in on desktops that have one, such as KDE.
+
 ### Themes
 
 Built in themes colour the window, sidebar and title bar of the apps that use them.\
