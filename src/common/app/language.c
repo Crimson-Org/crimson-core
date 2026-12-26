@@ -5,10 +5,12 @@
 #include <gtk/gtk.h>
 #include <glib/gi18n.h>
 
+#include "common/app/data-files.h"
 #include "common/app/language.h"
 
 #define ENGLISH "en"
 static GStrv computer_languages, computer_variables;
+static char *text_language;
 
 
 /* The locale without a language is English too */
@@ -16,24 +18,6 @@ static gboolean speaks(const char *locale, const char *language) {
 	g_auto(GStrv) parts = g_strsplit_set(locale, "_.@", 2);
 
 	return g_str_equal(parts[0], language) || (g_str_equal(locale, "C") && g_str_equal(language, ENGLISH));
-}
-
-
-/* The folders that may hold the texts. A build and an archive have share beside the program, and an install beside the
- * program's folder */
-static GPtrArray *list_data_folders(void) {
-	GPtrArray *folders = g_ptr_array_new_with_free_func(g_free);
-	g_autofree char *program = g_file_read_link("/proc/self/exe", NULL);
-
-	if (program) {
-		g_autofree char *folder = g_path_get_dirname(program), *prefix = g_path_get_dirname(folder);
-		g_ptr_array_add(folders, g_build_filename(folder, "share", NULL));
-		g_ptr_array_add(folders, g_build_filename(prefix, "share", NULL));
-	}
-	g_ptr_array_add(folders, g_strdup(g_get_user_data_dir()));
-	for (const char *const *folder = g_get_system_data_dirs(); *folder; folder++)
-		g_ptr_array_add(folders, g_strdup(*folder));
-	return folders;
 }
 
 
@@ -155,5 +139,11 @@ void start_language(const char *slug, const char *chosen) {
 	if (*chosen)
 		set_language(chosen);
 	g_auto(GStrv) parts = g_strsplit_set(choose_language(slug), "_.@", 2);
-	match_dates(parts[0]);
+	text_language = g_strdup(parts[0]);
+	match_dates(text_language);
+}
+
+
+const char *get_text_language(void) {
+	return text_language;
 }

@@ -51,5 +51,6 @@ fi
 sed -i 's/is_cmd --any am /is_cmd --any appimage-installer am /' "$self_updater"
 
 install_texts "$APPDIR"
+install_data "$APPDIR"
 install_licenses "$APPDIR"
 quick-sharun --make-appimage

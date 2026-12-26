@@ -9,6 +9,8 @@
  * empty. English stands in for a language that share/locale lacks. Its days and months are in the same language. The slug
  * names the files with the texts. Runs before anything reads a text */
 void start_language(const char *slug, const char *chosen);
+/* The language that the texts are in, such as "sv" */
+const char *get_text_language(void);
 /* The languages that the program with this slug has texts in, by their codes */
 GStrv list_program_languages(const char *slug);
 /* The languages of the computer, first the one it is set to, whatever language is chosen for the program */

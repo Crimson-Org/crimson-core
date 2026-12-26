@@ -1,8 +1,8 @@
 # Shared by the install, uninstall, archive and AppImage scripts, which source it from the project folder
 #
 # APPLICATION_ID names the application, whose desktop files, icons, metainfo, file types and service menu live in
-# assets/, PROGRAM names its texts in share/locale, whose languages come from po/, and EXTRA_LICENSES lists name=path
-# pairs for bundled code
+# assets/, PROGRAM names its texts in share/locale, whose languages come from po/, data/ holds the files that it loads
+# while it runs, and EXTRA_LICENSES lists name=path pairs for what it bundles
 
 # Prints the file $2 with its texts in every language, where $1 is --desktop or --xml
 translate() {
@@ -34,7 +34,18 @@ install_texts() {
 	done
 }
 
-# Puts the desktop files, icons, metainfo, file types and texts under $1/share, with each desktop file starting $2
+# Puts the files that the program loads under $1/share. The folder has the name of the application, since the one named
+# after the program holds the user's own files in ~/.local
+install_data() {
+	if [ -d data ]; then
+		# A running program goes on reading the old files, so new ones take their place
+		rm -rf -- "${1:?}/share/${APPLICATION_ID:?}"
+		mkdir -p "$1/share/$APPLICATION_ID"
+		cp -R data/. "$1/share/$APPLICATION_ID"
+	fi
+}
+
+# Puts the desktop files, icons, metainfo, file types, texts and data under $1/share, with each desktop file starting $2
 install_desktop_files() {
 	share=$1/share
 	mkdir -p "$share/applications"
@@ -50,6 +61,7 @@ install_desktop_files() {
 	mkdir -p "$share/metainfo"
 	translate --xml "assets/$APPLICATION_ID.metainfo.xml" > "$share/metainfo/$APPLICATION_ID.metainfo.xml"
 	install_texts "$1"
+	install_data "$1"
 	# An application that opens formats the desktop has no file type for ships those types itself
 	types=assets/$APPLICATION_ID.mime.xml
 	if [ -f "$types" ]; then
@@ -74,6 +86,7 @@ remove_desktop_files() {
 		"$share/icons/hicolor/symbolic/apps/$APPLICATION_ID-symbolic.svg" "$share/metainfo/$APPLICATION_ID.metainfo.xml" \
 		"$share/mime/packages/$APPLICATION_ID.xml" "$share/kio/servicemenus/$APPLICATION_ID.desktop" \
 		"$share"/locale/*/LC_MESSAGES/"$PROGRAM.mo"
+	rm -rf -- "${share:?}/${APPLICATION_ID:?}"
 }
 
 # Menus, icon themes and file types read these caches, and systems without the tools have no caches to refresh
