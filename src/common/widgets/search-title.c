@@ -102,4 +102,6 @@ SearchTitle *create_search_title(GtkWidget *title, const char *name) {
 void open_search_title(SearchTitle *search_title) {
 	gtk_toggle_button_set_active(GTK_TOGGLE_BUTTON(search_title->button), TRUE);
 	gtk_widget_grab_focus(search_title->search);
+	/* Typing replaces the last search */
+	gtk_editable_select_region(GTK_EDITABLE(search_title->search), 0, -1);
 }
