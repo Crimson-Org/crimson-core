@@ -1,14 +1,45 @@
 # Shared by the install, uninstall, archive and AppImage scripts, which source it from the project folder
 #
 # APPLICATION_ID names the application, whose desktop files, icons, metainfo, file types and service menu live in
-# assets/, and EXTRA_LICENSES lists name=path pairs for bundled code
+# assets/, PROGRAM names its texts in share/locale, whose languages come from po/, and EXTRA_LICENSES lists name=path
+# pairs for bundled code
 
-# Puts the desktop files, icons, metainfo and file types under $1/share, with each desktop file starting $2
+# Prints the file $2 with its texts in every language, where $1 is --desktop or --xml
+translate() {
+	if [ ! -d po ]; then
+		cat "$2"
+		return
+	fi
+	# msgfmt takes the languages of a folder from the list in it
+	languages=build/languages
+	rm -rf -- "$languages"
+	mkdir -p "$languages"
+	cp po/*.po "$languages/"
+	(cd po && ls -- *.po) | sed 's/\.po$//' > "$languages/LINGUAS"
+	msgfmt "$1" --template="$2" -d "$languages" -o -
+}
+
+# Writes the desktop file $1, which starts $2, to $3. A pipe would hide that the languages failed
+write_desktop_file() {
+	translated=$(translate --desktop "$1")
+	printf '%s\n' "$translated" | sed "s|@EXEC@|$2|" > "$3"
+}
+
+# Puts the program's texts in every language under $1/share
+install_texts() {
+	for texts in share/locale/*/LC_MESSAGES/"$PROGRAM.mo"; do
+		if [ -f "$texts" ]; then
+			install -Dm644 "$texts" "$1/$texts"
+		fi
+	done
+}
+
+# Puts the desktop files, icons, metainfo, file types and texts under $1/share, with each desktop file starting $2
 install_desktop_files() {
 	share=$1/share
 	mkdir -p "$share/applications"
 	for desktop in assets/"$APPLICATION_ID"*.desktop.in; do
-		sed "s|@EXEC@|$2|" "$desktop" > "$share/applications/$(basename "$desktop" .in)"
+		write_desktop_file "$desktop" "$2" "$share/applications/$(basename "$desktop" .in)"
 	done
 	install -Dm644 "assets/icons/scalable/apps/$APPLICATION_ID.svg" "$share/icons/hicolor/scalable/apps/$APPLICATION_ID.svg"
 	# Panels find a tray icon's symbolic form only in an installed icon theme, so an application that has one ships it
@@ -16,7 +47,9 @@ install_desktop_files() {
 	if [ -f "$symbolic" ]; then
 		install -Dm644 "$symbolic" "$share/icons/hicolor/symbolic/apps/$APPLICATION_ID-symbolic.svg"
 	fi
-	install -Dm644 "assets/$APPLICATION_ID.metainfo.xml" "$share/metainfo/$APPLICATION_ID.metainfo.xml"
+	mkdir -p "$share/metainfo"
+	translate --xml "assets/$APPLICATION_ID.metainfo.xml" > "$share/metainfo/$APPLICATION_ID.metainfo.xml"
+	install_texts "$1"
 	# An application that opens formats the desktop has no file type for ships those types itself
 	types=assets/$APPLICATION_ID.mime.xml
 	if [ -f "$types" ]; then
@@ -39,7 +72,8 @@ remove_desktop_files() {
 	done
 	rm -f "$share/icons/hicolor/scalable/apps/$APPLICATION_ID.svg" \
 		"$share/icons/hicolor/symbolic/apps/$APPLICATION_ID-symbolic.svg" "$share/metainfo/$APPLICATION_ID.metainfo.xml" \
-		"$share/mime/packages/$APPLICATION_ID.xml" "$share/kio/servicemenus/$APPLICATION_ID.desktop"
+		"$share/mime/packages/$APPLICATION_ID.xml" "$share/kio/servicemenus/$APPLICATION_ID.desktop" \
+		"$share"/locale/*/LC_MESSAGES/"$PROGRAM.mo"
 }
 
 # Menus, icon themes and file types read these caches, and systems without the tools have no caches to refresh

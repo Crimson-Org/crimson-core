@@ -1,8 +1,14 @@
-#include <adwaita.h>
+#include <errno.h>
+#include <unistd.h>
 
+#include <adwaita.h>
+#include <glib/gi18n.h>
+
+#include "common/app/autostart.h"
 #include "common/app/startup.h"
 #include "common/widgets/button-presses.h"
 #include "common/app/frame-rate.h"
+#include "common/app/language.h"
 #include "common/app/log.h"
 #include "common/storage/key-store.h"
 #include "common/widgets/dialogs.h"
@@ -12,6 +18,7 @@
 #define COMMON_STYLE "common.css"
 
 static const ApplicationSetup *current_setup;
+static gboolean is_restarting;
 
 
 typedef struct {
@@ -104,7 +111,7 @@ static void open_settings(GSimpleAction *action, GVariant *parameter, gpointer a
 }
 
 
-static void quit(GSimpleAction *action, GVariant *parameter, gpointer application) {
+static void close_program(GApplication *application) {
 	if (current_setup->quit) {
 		current_setup->quit(application);
 		return;
@@ -115,6 +122,13 @@ static void quit(GSimpleAction *action, GVariant *parameter, gpointer applicatio
 	for (GList *item = windows; item; item = item->next)
 		gtk_window_close(item->data);
 	g_list_free(windows);
+}
+
+
+/* Also after a restart that a window kept from happening, such as one with unsaved work */
+static void quit(GSimpleAction *action, GVariant *parameter, gpointer application) {
+	is_restarting = FALSE;
+	close_program(application);
 }
 
 
@@ -171,10 +185,40 @@ static int handle_local_options(GApplication *application, GVariantDict *options
 }
 
 
+/* The setup is made before the language is known, so its texts are only marked with N_ */
+static void add_options(GApplication *application, const GOptionEntry *options) {
+	for (; options->long_name; options++) {
+		GOptionEntry entries[] = {*options, G_OPTION_ENTRY_NULL};
+		entries[0].description = gettext(options->description);
+		g_application_add_main_option_entries(application, entries);
+	}
+}
+
+
+void restart_application(void) {
+	is_restarting = TRUE;
+	close_program(g_application_get_default());
+}
+
+
+/* The new program gets no arguments, since a link or a start in the tray is long done */
+static void start_anew(void) {
+	const char *program = find_program_path();
+	char *arguments[] = {(char *)program, NULL};
+	g_auto(GStrv) variables = list_computer_variables();
+
+	if (!program || execve(program, arguments, variables))
+		g_printerr("The program could not start again: %s\n", program ? g_strerror(errno) : "its path is unknown");
+}
+
+
 int run_application(const ApplicationSetup *setup, int argument_count, char **arguments) {
 	current_setup = setup;
+	/* An update moves the program, so its path is read before one can */
+	find_program_path();
 	set_application_identity(&setup->identity);
 	start_session_log(setup->identity.slug);
+	start_language(setup->identity.slug, setup->read_language ? setup->read_language() : "");
 	note_startup_moment("Program started");
 	g_autoptr(AdwApplication) application = adw_application_new(setup->identity.id, G_APPLICATION_HANDLES_OPEN);
 	g_signal_connect(application, "startup", G_CALLBACK(start_up), NULL);
@@ -182,18 +226,20 @@ int run_application(const ApplicationSetup *setup, int argument_count, char **ar
 	if (setup->open)
 		g_signal_connect(application, "open", G_CALLBACK(setup->open), NULL);
 	g_signal_connect(application, "handle-local-options", G_CALLBACK(handle_local_options), NULL);
-	const GOptionEntry version_option[] = {
-		{"version", 'v', 0, G_OPTION_ARG_NONE, NULL, "Print the version", NULL},
+	static const GOptionEntry VERSION_OPTION[] = {
+		{"version", 'v', 0, G_OPTION_ARG_NONE, NULL, N_("Print the version"), NULL},
 		G_OPTION_ENTRY_NULL,
 	};
-	g_application_add_main_option_entries(G_APPLICATION(application), version_option);
+	add_options(G_APPLICATION(application), VERSION_OPTION);
 	if (setup->options)
-		g_application_add_main_option_entries(G_APPLICATION(application), setup->options);
+		add_options(G_APPLICATION(application), setup->options);
 	if (setup->parameter_summary)
-		g_application_set_option_context_parameter_string(G_APPLICATION(application), setup->parameter_summary);
+		g_application_set_option_context_parameter_string(G_APPLICATION(application), gettext(setup->parameter_summary));
 	int status = g_application_run(G_APPLICATION(application), argument_count, arguments);
 	finish_saving();
 	stop_session_log();
+	if (is_restarting)
+		start_anew();
 	return status;
 }
 

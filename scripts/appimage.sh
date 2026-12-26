@@ -12,7 +12,7 @@ staging=$(mktemp -d "${TMPDIR:-/tmp}/$PROGRAM-appimage.XXXXXX")
 trap 'rm -rf -- "$staging"' EXIT
 
 . "$(dirname "$0")/desktop-files.sh"
-sed "s|@EXEC@|$PROGRAM|" "assets/$APPLICATION_ID.desktop.in" > "$staging/$APPLICATION_ID.desktop"
+write_desktop_file "assets/$APPLICATION_ID.desktop.in" "$PROGRAM" "$staging/$APPLICATION_ID.desktop"
 export APPDIR="$staging/AppDir"
 export DESKTOP="$staging/$APPLICATION_ID.desktop"
 export ICON="$PWD/assets/icons/scalable/apps/$APPLICATION_ID.svg"
@@ -50,5 +50,6 @@ if ! grep -q 'is_cmd --any am ' "$self_updater"; then
 fi
 sed -i 's/is_cmd --any am /is_cmd --any appimage-installer am /' "$self_updater"
 
+install_texts "$APPDIR"
 install_licenses "$APPDIR"
 quick-sharun --make-appimage

@@ -12,6 +12,11 @@ So every app starts, scrolls and looks the same.
 
 One launch path for the session log, the `--version` flag, the shared stylesheet, the app icon, and the About, Settings and Quit actions with their shortcuts.
 
+### Languages
+
+An app with translations shows its texts in the language of the computer, or in the one the user picked.\
+Dates use the same language.
+
 ### Settings and state
 
 Config and state files for each app.

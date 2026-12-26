@@ -20,6 +20,7 @@ typedef struct {
 	void (*open)(GApplication *application, GFile **files, int count, const char *hint);
 	/* Returns minus one to carry on, or the exit status when the options were handled without a window */
 	int (*handle_options)(GApplication *application, GVariantDict *options);
+	/* These texts are marked with N_, and the start puts them in the user's language */
 	const GOptionEntry *options;
 	const char *parameter_summary;
 	/* Opens the settings over a window, behind app.settings, or NULL for a program without settings */
@@ -27,6 +28,9 @@ typedef struct {
 	/* Ends the program behind app.quit, or NULL to close every window, which suits programs that end with their
 	 * last window */
 	void (*quit)(GApplication *application);
+	/* The language that the user picked in the settings, such as "sv", or empty for the one of the computer. Runs before the
+	 * toolkit. NULL for a program without the choice */
+	const char *(*read_language)(void);
 	/* The program's own shortcuts, which may also give app.about, app.settings or app.quit other keys */
 	const Shortcut *shortcuts;
 	guint shortcut_count;
@@ -35,6 +39,9 @@ typedef struct {
 } ApplicationSetup;
 
 int run_application(const ApplicationSetup *setup, int argument_count, char **arguments);
+
+/* Quits as app.quit does, and then starts the program anew in its place */
+void restart_application(void);
 
 /* Runs the function on the widget's next frame, so the window is on screen before the slow work starts, then frees
  * the data with destroy, which also runs when the widget goes away before its frame */

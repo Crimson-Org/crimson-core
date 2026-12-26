@@ -18,7 +18,7 @@ static char *get_entry_path(void) {
 
 /* An AppImage runs from a mounted copy that is gone after it quits, so the AppImage file itself is started. An update
  * moves the running program aside, so the path is the one from before any update */
-static const char *find_program_path(void) {
+const char *find_program_path(void) {
 	static char *path;
 	const char *appimage = g_getenv("APPIMAGE");
 	if (appimage && *appimage)
