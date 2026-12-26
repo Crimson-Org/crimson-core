@@ -1,0 +1,5 @@
+# Without a graphics card GTK draws with Cairo, but it tells so only by Mesa's large software driver. The AppImage has the
+# small one, which is many times slower than Cairo
+for card in /dev/dri/renderD*; do
+	[ -e "$card" ] || export GSK_RENDERER="${GSK_RENDERER:-cairo}"
+done

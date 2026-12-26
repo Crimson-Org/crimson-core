@@ -111,17 +111,15 @@ jobs:
       - name: Install the AppImage tools
         uses: pkgforge-dev/anylinux-setup-action@ba7321e11074f9e387a0634e653d09b115d576cd
 
-      - name: Install build tools
-        run: |
-          pacman -S --needed --noconfirm ${{ inputs.arch-packages }}
-          get-debloated-pkgs --add-mesa --prefer-nano icu-mini libxml2-mini gtk4-mini
-
       - name: Check out the release commit
         uses: actions/checkout@v7
         with:
           ref: ${{ needs.changes.outputs.commit }}
           submodules: true
           persist-credentials: false
+
+      - name: Install build tools
+        run: sh subprojects/crimson-core/scripts/appimage-packages.sh ${{ inputs.arch-packages }}
 
       - *load-build-settings
 

@@ -35,7 +35,8 @@ The panel icon shows or hides the window, and the icon's menu runs the app's act
 
 ### Notifications
 
-Desktop notifications with a button, and with a field to answer in on desktops that have one, such as KDE.
+Desktop notifications with a button, and with a field to answer in on desktops that have one, such as KDE.\
+An app can ask whether the desktop is in Do Not Disturb, so its own sounds stay quiet too.
 
 ### Themes
 
