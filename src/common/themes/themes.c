@@ -44,7 +44,7 @@ static GPtrArray *themes;
 static GArray *watchers;
 static GFileMonitor *folder_monitor;
 static GtkCssProvider *theme_style;
-static char *light_theme, *dark_theme;
+static char *light_theme, *dark_theme, *used_theme;
 static ThemeParts coloured_parts;
 static GdkRGBA text_background, text_foreground;
 static gboolean has_text_colours;
@@ -371,6 +371,7 @@ static void apply_themes(gboolean has_read_files) {
 	const ThemeFile *file = find_theme_file(is_dark ? dark_theme : light_theme);
 	if (!file)
 		file = find_theme_file(is_dark ? DEFAULT_DARK_THEME : DEFAULT_LIGHT_THEME);
+	g_set_str(&used_theme, file ? file->theme.id : NULL);
 	has_text_colours = get_part_colours(file, "text", 0, is_dark, &text_background, &text_foreground);
 	/* A light theme may be chosen for the dark style or the other way round, so shading follows the theme */
 	GdkRGBA background, foreground;
@@ -413,6 +414,11 @@ void use_themes(const char *light_id, const char *dark_id, ThemeParts parts) {
 	if (!themes)
 		read_themes();
 	apply_themes(FALSE);
+}
+
+
+const char *get_theme_id(void) {
+	return used_theme;
 }
 
 

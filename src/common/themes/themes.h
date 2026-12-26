@@ -39,6 +39,7 @@ void reload_themes(void);
 
 /* Colours the chosen parts of all windows with the light or dark theme, whichever matches the style */
 void use_themes(const char *light_id, const char *dark_id, ThemeParts parts);
+const char *get_theme_id(void);
 /* The text colours of the theme in use, which code views and terminals take */
 gboolean get_theme_text_colours(GdkRGBA *background, GdkRGBA *foreground);
 void watch_themes(ThemeChangedFunction on_changed, gpointer data);
