@@ -9,13 +9,13 @@
 # loads by itself, and EXTRA_LICENSES lists name=path pairs for bundled code
 
 set -eu
-version=${VERSION:?VERSION is not set}
 architecture=$(uname -m)
 repository=${GITHUB_REPOSITORY:-Crimson-Org/$PROGRAM}
 staging=$(mktemp -d "${TMPDIR:-/tmp}/$PROGRAM-appimage.XXXXXX")
 trap 'rm -rf -- "$staging"' EXIT
 
 . "$(dirname "$0")/desktop-files.sh"
+version=$(read_version)
 write_desktop_file "assets/$APPLICATION_ID.desktop.in" "$PROGRAM" "$staging/$APPLICATION_ID.desktop"
 # AppImages are named after the application as people read it, with _ for blanks
 name=$(sed -n 's/^Name=//p' "$staging/$APPLICATION_ID.desktop" | head -n 1 | tr ' ' '_')
@@ -67,4 +67,8 @@ install_desktop_files "$APPDIR" "$PROGRAM"
 install_licenses "$APPDIR"
 # AppImage tools look for the description under usr/
 ln -s .. "$APPDIR/usr"
+rm -f -- "$OUTPATH"/*.AppImage*
 quick-sharun --make-appimage
+
+# Installed AppImages that were named after the program look for their update under that name
+cp "$OUTPATH/$OUTNAME.zsync" "$OUTPATH/$PROGRAM-$version-linux-$architecture.AppImage.zsync"

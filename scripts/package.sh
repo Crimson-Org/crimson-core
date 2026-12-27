@@ -5,8 +5,8 @@
 # and EXTRA_LICENSES lists name=path pairs for bundled code
 
 set -eu
-version=${VERSION:?VERSION is not set}
 . "$(dirname "$0")/desktop-files.sh"
+version=$(read_version)
 name=$PROGRAM-$version-linux-$(uname -m)
 staging=$(mktemp -d "${TMPDIR:-/tmp}/$PROGRAM-archive.XXXXXX")
 trap 'rm -rf -- "$staging"' EXIT
@@ -20,5 +20,6 @@ install -m 644 README.md "$folder/"
 install_licenses "$folder"
 install_desktop_files "$folder" "$PROGRAM"
 mkdir -p dist
+rm -f -- "dist/$PROGRAM"-*.tar.gz
 tar -C "$staging" -czf "dist/$name.tar.gz" "$name"
 printf '%s\n' "Wrote dist/$name.tar.gz"

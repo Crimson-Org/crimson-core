@@ -4,6 +4,11 @@
 # assets/, PROGRAM names its texts in share/locale, whose languages come from po/, data/ holds the files that it loads
 # while it runs, and EXTRA_LICENSES lists name=path pairs for what it bundles
 
+# Prints the version that the build wrote into the program
+read_version() {
+	sed 's/.*"\(.*\)".*/\1/' build/version.c
+}
+
 # Prints the file $2 with its texts in every language, where $1 is --desktop or --xml
 translate() {
 	if [ ! -d po ]; then
@@ -23,6 +28,15 @@ translate() {
 write_desktop_file() {
 	translated=$(translate --desktop "$1")
 	printf '%s\n' "$translated" | sed "s|@EXEC@|$2|" > "$3"
+}
+
+# Writes the metainfo file $1, which app stores read, to $2 with the release that this build is
+write_metainfo() {
+	translated=$(translate --xml "$1")
+	version=$(read_version)
+	date=$(printf '%s' "$version" | cut -d . -f 1-3 | tr . -)
+	printf '%s\t<releases>\n\t\t<release version="%s" date="%s"/>\n\t</releases>\n</component>\n' \
+		"${translated%</component>*}" "$version" "$date" > "$2"
 }
 
 # Puts the program's texts in every language under $1/share
@@ -59,7 +73,7 @@ install_desktop_files() {
 		install -Dm644 "$symbolic" "$share/icons/hicolor/symbolic/apps/$APPLICATION_ID-symbolic.svg"
 	fi
 	mkdir -p "$share/metainfo"
-	translate --xml "assets/$APPLICATION_ID.metainfo.xml" > "$share/metainfo/$APPLICATION_ID.metainfo.xml"
+	write_metainfo "assets/$APPLICATION_ID.metainfo.xml" "$share/metainfo/$APPLICATION_ID.metainfo.xml"
 	install_texts "$1"
 	install_data "$1"
 	# An application that opens formats the desktop has no file type for ships those types itself

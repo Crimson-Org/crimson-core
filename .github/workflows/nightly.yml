@@ -1,4 +1,4 @@
-name: Nightly build
+name: Release
 
 on:
   workflow_call:
@@ -25,13 +25,13 @@ on:
 permissions:
   contents: read
 
-# One night's build at a time, so two never publish the same commit
+# One release at a time, so two never publish the same commit or version
 concurrency:
-  group: nightly-${{ github.repository }}
+  group: release-${{ github.repository }}
   cancel-in-progress: false
 
 env:
-  # Nightly releases past this many are removed, so the list stays short
+  # Releases past this many are removed, so the list stays short
   KEPT_RELEASES: 14
 
 jobs:
@@ -44,6 +44,8 @@ jobs:
       changed: ${{ steps.changes.outputs.changed }}
       last: ${{ steps.changes.outputs.last }}
       commit: ${{ steps.changes.outputs.commit }}
+      version: ${{ steps.version.outputs.version }}
+      name: ${{ steps.version.outputs.name }}
     steps:
       - name: Check out the requested commit
         uses: actions/checkout@v7
@@ -56,12 +58,31 @@ jobs:
         run: |
           last=$(gh release list --limit 1 --json tagName --jq '.[0].tagName')
           echo "commit=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-          if [ -n "$last" ] && [ "$(git rev-list -n 1 "$last")" = "$(git rev-parse HEAD)" ]; then
+          if [ -n "$last" ] && git merge-base --is-ancestor HEAD "$last"; then
+            echo "::notice::Nothing changed since $last, so there is no new release"
             echo "changed=false" >> "$GITHUB_OUTPUT"
             exit 0
           fi
           echo "changed=true" >> "$GITHUB_OUTPUT"
           echo "last=$last" >> "$GITHUB_OUTPUT"
+
+      # The first release of a day is named after the day, and each later one is its next patch
+      - name: Name the release
+        id: version
+        env:
+          TITLE: ${{ inputs.title }}
+          # The time zone of the nightly schedules, so a release carries the date of its night
+          TZ: Europe/Berlin
+        run: |
+          today=$(date +%Y.%m.%d)
+          newest=$(git tag --list "$today" "$today.*" --sort=-version:refname | head -n 1)
+          patch=
+          if [ -n "$newest" ]; then
+            patch=${newest#"$today"}
+            patch=$((${patch#.} + 1))
+          fi
+          echo "version=$today${patch:+.$patch}" >> "$GITHUB_OUTPUT"
+          echo "name=$TITLE $today${patch:+ Patch $patch}" >> "$GITHUB_OUTPUT"
 
   archive:
     needs: changes
@@ -69,6 +90,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     container: opensuse/tumbleweed
+    env:
+      APPLICATION_VERSION: ${{ needs.changes.outputs.version }}
     steps:
       - name: Install build tools
         run: zypper --non-interactive install --no-recommends git tar gzip gcc make pkg-config ${{ inputs.packages }}
@@ -107,6 +130,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 60
     container: ghcr.io/pkgforge-dev/archlinux:latest
+    env:
+      APPLICATION_VERSION: ${{ needs.changes.outputs.version }}
     steps:
       - name: Install the AppImage tools
         uses: pkgforge-dev/anylinux-setup-action@ba7321e11074f9e387a0634e653d09b115d576cd
@@ -163,18 +188,16 @@ jobs:
 
       - name: Publish the release
         env:
-          # The time zone of the nightly schedules, so a release carries the date of its night
-          TZ: Europe/Berlin
+          VERSION: ${{ needs.changes.outputs.version }}
+          NAME: ${{ needs.changes.outputs.name }}
         run: |
           commit="${{ needs.changes.outputs.commit }}"
-          today=$(date +%Y-%m-%d)
-          tag="nightly-$today-$(git rev-parse --short "$commit")"
           last="${{ needs.changes.outputs.last }}"
           : > notes.txt
           if [ -n "$last" ]; then
             git log --reverse --format=%B "$last..$commit" | grep -v '^$' | head -20 | sed 's/^./* \u&/' > notes.txt
           fi
-          gh release create "$tag" dist/* --target "$commit" --title "${{ inputs.title }} $today" --notes-file notes.txt
+          gh release create "$VERSION" dist/* --target "$commit" --title "$NAME" --notes-file notes.txt
 
       - name: Remove old releases
         run: |
