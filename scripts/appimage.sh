@@ -24,6 +24,8 @@ export DESKTOP="$staging/$APPLICATION_ID.desktop"
 export ICON="$PWD/assets/icons/scalable/apps/$APPLICATION_ID.svg"
 export OUTPATH="$PWD/dist"
 export OUTNAME="$name-$version-linux-$architecture.AppImage"
+# Installers show this version, which the packer writes into the desktop file
+export VERSION="$version"
 export MAIN_BIN="$PROGRAM"
 export STARTUPWMCLASS="$APPLICATION_ID"
 export GTK_FIX_NONSENSE=1
