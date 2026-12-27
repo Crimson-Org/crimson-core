@@ -137,6 +137,24 @@ void add_smooth_scrolling(GtkScrolledWindow *scroller) {
 }
 
 
+static gboolean scroll_over(GtkEventControllerScroll *controller, double delta_x, double delta_y,
+	GtkScrolledWindow *scroller) {
+	GtkAdjustment *adjustment = gtk_scrolled_window_get_vadjustment(scroller);
+	if (gtk_event_controller_scroll_get_unit(controller) == GDK_SCROLL_UNIT_WHEEL)
+		return scroll_wheel(controller, delta_x, delta_y, scroller);
+	gtk_adjustment_set_value(adjustment, gtk_adjustment_get_value(adjustment) + delta_y);
+	return GDK_EVENT_STOP;
+}
+
+
+/* Only the steps that the scroller itself did not take come this far */
+void scroll_from_around(GtkScrolledWindow *scroller, GtkWidget *place) {
+	GtkEventController *controller = gtk_event_controller_scroll_new(GTK_EVENT_CONTROLLER_SCROLL_BOTH_AXES);
+	g_signal_connect(controller, "scroll", G_CALLBACK(scroll_over), scroller);
+	gtk_widget_add_controller(place, controller);
+}
+
+
 void set_scroll_child(GtkScrolledWindow *scroller, GtkWidget *child) {
 	gtk_scrolled_window_set_child(scroller, child);
 	GtkWidget *viewport = gtk_scrolled_window_get_child(scroller);
