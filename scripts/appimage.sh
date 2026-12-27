@@ -69,6 +69,3 @@ install_licenses "$APPDIR"
 ln -s .. "$APPDIR/usr"
 rm -f -- "$OUTPATH"/*.AppImage*
 quick-sharun --make-appimage
-
-# Installed AppImages that were named after the program look for their update under that name
-cp "$OUTPATH/$OUTNAME.zsync" "$OUTPATH/$PROGRAM-$version-linux-$architecture.AppImage.zsync"
