@@ -20,18 +20,13 @@ static void crimson_square_picture_snapshot(GdkPaintable *paintable, GdkSnapshot
 	GdkPaintable *whole = CRIMSON_SQUARE_PICTURE(paintable)->whole;
 	double whole_width = gdk_paintable_get_intrinsic_width(whole), whole_height = gdk_paintable_get_intrinsic_height(whole);
 	double scale = MAX(width / whole_width, height / whole_height);
-	graphene_rect_t place;
 
 	whole_width *= scale;
 	whole_height *= scale;
-	graphene_rect_init(&place, 0, 0, (float)whole_width, (float)whole_height);
 	gtk_snapshot_push_clip(snapshot, &GRAPHENE_RECT_INIT(0, 0, (float)width, (float)height));
 	gtk_snapshot_translate(snapshot,
 		&GRAPHENE_POINT_INIT((float)(width - whole_width) / 2, (float)(height - whole_height) / 2));
-	if (GDK_IS_TEXTURE(whole))
-		gtk_snapshot_append_scaled_texture(snapshot, GDK_TEXTURE(whole), GSK_SCALING_FILTER_TRILINEAR, &place);
-	else
-		gdk_paintable_snapshot(whole, snapshot, whole_width, whole_height);
+	gdk_paintable_snapshot(whole, snapshot, whole_width, whole_height);
 	gtk_snapshot_pop(snapshot);
 }
 
