@@ -1,5 +1,6 @@
 #include <math.h>
 
+#include "common/widgets/last-look.h"
 #include "common/widgets/panes.h"
 
 /* The same spring a libadwaita page view slides with */
@@ -52,10 +53,9 @@ static void set_progress(double progress, gpointer data) {
 
 
 static void hold_leaving(CrimsonPanes *panes) {
-	g_autoptr(GdkPaintable) content = gtk_widget_paintable_new(panes->content);
 	g_clear_object(&panes->leaving);
 	if (!panes->shows_content)
-		panes->leaving = gdk_paintable_get_current_image(content);
+		panes->leaving = get_last_look(panes->content);
 }
 
 
@@ -273,6 +273,7 @@ GtkWidget *crimson_panes_new(GtkWidget *sidebar, GtkWidget *content) {
 	panes->content = content;
 	gtk_widget_set_parent(sidebar, GTK_WIDGET(panes));
 	gtk_widget_set_parent(content, GTK_WIDGET(panes));
+	follow_look(content);
 	style_panes(panes);
 	show_panes(panes);
 	return GTK_WIDGET(panes);
