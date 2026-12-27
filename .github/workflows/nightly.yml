@@ -162,15 +162,19 @@ jobs:
           merge-multiple: true
 
       - name: Publish the release
+        env:
+          # The time zone of the nightly schedules, so a release carries the date of its night
+          TZ: Europe/Berlin
         run: |
           commit="${{ needs.changes.outputs.commit }}"
-          tag="nightly-$(date -u +%Y-%m-%d)-$(git rev-parse --short "$commit")"
+          today=$(date +%Y-%m-%d)
+          tag="nightly-$today-$(git rev-parse --short "$commit")"
           last="${{ needs.changes.outputs.last }}"
           : > notes.txt
           if [ -n "$last" ]; then
             git log --reverse --format=%B "$last..$commit" | grep -v '^$' | head -20 | sed 's/^./* \u&/' > notes.txt
           fi
-          gh release create "$tag" dist/* --target "$commit" --title "${{ inputs.title }} $(date -u +%Y-%m-%d)" --notes-file notes.txt
+          gh release create "$tag" dist/* --target "$commit" --title "${{ inputs.title }} $today" --notes-file notes.txt
 
       - name: Remove old releases
         run: |
