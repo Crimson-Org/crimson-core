@@ -1,0 +1,31 @@
+#include "common/widgets/toasts.h"
+
+
+/* A toast cuts off its own title where the window is narrow, and takes its height from the width that the title would like,
+ * so the title never likes more than the narrowest dialog has */
+static GtkWidget *create_wrapped_title(const char *text) {
+	const int WIDEST = 300;
+	GtkWidget *title = gtk_label_new(text), *clamp = adw_clamp_new();
+
+	gtk_label_set_wrap(GTK_LABEL(title), TRUE);
+	gtk_label_set_wrap_mode(GTK_LABEL(title), PANGO_WRAP_WORD_CHAR);
+	gtk_label_set_xalign(GTK_LABEL(title), 0);
+	gtk_widget_add_css_class(title, "heading");
+	adw_clamp_set_unit(ADW_CLAMP(clamp), ADW_LENGTH_UNIT_PX);
+	adw_clamp_set_maximum_size(ADW_CLAMP(clamp), WIDEST);
+	adw_clamp_set_tightening_threshold(ADW_CLAMP(clamp), WIDEST);
+	adw_clamp_set_child(ADW_CLAMP(clamp), title);
+	return clamp;
+}
+
+
+AdwToast *create_message_toast(const char *text) {
+	static AdwToast *newest;
+	AdwToast *toast = adw_toast_new("");
+
+	adw_toast_set_custom_title(toast, create_wrapped_title(text));
+	if (newest)
+		adw_toast_dismiss(newest);
+	g_set_weak_pointer(&newest, toast);
+	return toast;
+}
