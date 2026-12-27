@@ -23,14 +23,14 @@ export APPDIR="$staging/AppDir"
 export DESKTOP="$staging/$APPLICATION_ID.desktop"
 export ICON="$PWD/assets/icons/scalable/apps/$APPLICATION_ID.svg"
 export OUTPATH="$PWD/dist"
-export OUTNAME="$name-$version-$architecture.AppImage"
+export OUTNAME="$name-$version-linux-$architecture.AppImage"
 export MAIN_BIN="$PROGRAM"
 export STARTUPWMCLASS="$APPLICATION_ID"
 export GTK_FIX_NONSENSE=1
 export ADD_HOOKS="self-updater.hook"
 
 # The updater reads this to fetch only the changed blocks of the newest release
-export UPINFO="gh-releases-zsync|${repository%/*}|${repository#*/}|latest|$name-*-$architecture.AppImage.zsync"
+export UPINFO="gh-releases-zsync|${repository%/*}|${repository#*/}|latest|$name-*-linux-$architecture.AppImage.zsync"
 
 # quick-sharun patches /usr paths in binaries to /tmp names it picks at random for every build,
 # so names taken from the application ID keep unchanged files identical and zsync downloads stay small
