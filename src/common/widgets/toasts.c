@@ -19,13 +19,19 @@ static GtkWidget *create_wrapped_title(const char *text) {
 }
 
 
+void replace_last_message(AdwToast *toast) {
+	static AdwToast *last;
+
+	if (last)
+		adw_toast_dismiss(last);
+	g_set_weak_pointer(&last, toast);
+}
+
+
 AdwToast *create_message_toast(const char *text) {
-	static AdwToast *newest;
 	AdwToast *toast = adw_toast_new("");
 
 	adw_toast_set_custom_title(toast, create_wrapped_title(text));
-	if (newest)
-		adw_toast_dismiss(newest);
-	g_set_weak_pointer(&newest, toast);
+	replace_last_message(toast);
 	return toast;
 }
