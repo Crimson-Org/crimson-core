@@ -9,7 +9,8 @@ static GtkWidget *create_wrapped_title(const char *text) {
 
 	gtk_label_set_wrap(GTK_LABEL(title), TRUE);
 	gtk_label_set_wrap_mode(GTK_LABEL(title), PANGO_WRAP_WORD_CHAR);
-	gtk_label_set_xalign(GTK_LABEL(title), 0);
+	gtk_label_set_natural_wrap_mode(GTK_LABEL(title), GTK_NATURAL_WRAP_NONE);
+	gtk_label_set_justify(GTK_LABEL(title), GTK_JUSTIFY_CENTER);
 	gtk_widget_add_css_class(title, "heading");
 	adw_clamp_set_unit(ADW_CLAMP(clamp), ADW_LENGTH_UNIT_PX);
 	adw_clamp_set_maximum_size(ADW_CLAMP(clamp), WIDEST);
