@@ -13,6 +13,8 @@ static gboolean is_open(SearchTitle *search_title) {
 static void toggle_search(GtkToggleButton *button, SearchTitle *search_title) {
 	gboolean is_opening = is_open(search_title);
 
+	/* The list of results changes with the stack, and the keyboard has to leave it before that */
+	g_object_freeze_notify(G_OBJECT(search_title->stack));
 	gtk_stack_set_transition_type(GTK_STACK(search_title->stack), is_opening ? GTK_STACK_TRANSITION_TYPE_SLIDE_LEFT
 		: GTK_STACK_TRANSITION_TYPE_SLIDE_RIGHT);
 	gtk_stack_set_visible_child_name(GTK_STACK(search_title->stack), is_opening ? "search" : "title");
@@ -22,6 +24,7 @@ static void toggle_search(GtkToggleButton *button, SearchTitle *search_title) {
 		gtk_widget_grab_focus(search_title->search);
 	else
 		gtk_editable_set_text(GTK_EDITABLE(search_title->search), "");
+	g_object_thaw_notify(G_OBJECT(search_title->stack));
 }
 
 
