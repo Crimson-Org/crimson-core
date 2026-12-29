@@ -2,9 +2,9 @@
 
 
 /* A toast cuts off its own title where the window is narrow, and takes its height from the width that the title would like,
- * so the title never likes more than the narrowest dialog has */
+ * so the title never likes more than a toast leaves it in a window of 360 pixels, the narrowest that libadwaita supports */
 static GtkWidget *create_wrapped_title(const char *text) {
-	const int WIDEST = 300;
+	const int WIDEST = 260;
 	GtkWidget *title = gtk_label_new(text), *clamp = adw_clamp_new();
 
 	gtk_label_set_wrap(GTK_LABEL(title), TRUE);
