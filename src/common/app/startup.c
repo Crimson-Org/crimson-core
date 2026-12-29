@@ -157,9 +157,18 @@ static void add_shell_actions(GApplication *application) {
 }
 
 
+/* GTK fits letters to the pixels as it draws them, but by default measures them as they were before, which cuts off the
+ * tops of some, such as the ring of an å, at many sizes */
+static void measure_letters_as_drawn(void) {
+	g_object_set(gtk_settings_get_default(), "gtk-font-rendering", GTK_FONT_RENDERING_MANUAL, "gtk-hint-font-metrics", TRUE,
+		NULL);
+}
+
+
 static void start_up(GApplication *application) {
 	note_startup_moment("Toolkit opened");
 	gtk_window_set_default_icon_name(current_setup->identity.id);
+	measure_letters_as_drawn();
 	/* AdwApplication loads the program's own style.css from its resources, so only the shared one is added here */
 	load_core_style();
 	/* AdwApplication finds the program's own icons in its resources, so only the shared ones are added here */
