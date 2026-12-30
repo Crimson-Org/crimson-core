@@ -94,10 +94,12 @@ static GtkWidget *get_active_window(GApplication *application) {
 
 static void show_about(GSimpleAction *action, GVariant *parameter, gpointer application) {
 	const ApplicationIdentity *identity = get_application_identity();
+	g_autofree char *source_page = g_strconcat("https://github.com/Crimson-Org/", identity->slug, NULL);
 	AdwDialog *dialog = adw_about_dialog_new();
 	adw_about_dialog_set_application_name(ADW_ABOUT_DIALOG(dialog), identity->name);
 	adw_about_dialog_set_application_icon(ADW_ABOUT_DIALOG(dialog), identity->id);
 	adw_about_dialog_set_version(ADW_ABOUT_DIALOG(dialog), identity->version);
+	adw_about_dialog_set_website(ADW_ABOUT_DIALOG(dialog), current_setup->website ? current_setup->website : source_page);
 	if (current_setup->closes_dialogs_outside)
 		close_on_outside_click(dialog);
 	adw_dialog_present(dialog, get_active_window(application));

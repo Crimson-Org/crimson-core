@@ -14,6 +14,8 @@ typedef struct {
 /* Everything that differs between programs, so each one starts the same way */
 typedef struct {
 	ApplicationIdentity identity;
+	/* The program's own website, or NULL for its page on GitHub */
+	const char *website;
 	/* Called once the toolkit is ready, after the shared styles and icon are in place */
 	void (*start_up)(GApplication *application);
 	void (*activate)(GApplication *application);
