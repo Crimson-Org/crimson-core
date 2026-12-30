@@ -157,9 +157,14 @@
 /* Avatars of several people typing lie over each other, each ringed in the chat's colour to keep them apart */
 .typing-face {
 	border-radius: var(--pill-radius);
-	box-shadow: 0 0 0 2px var(--chat-wall), var(--message-shadow);
+	box-shadow: 0 0 0 2px var(--wall-color, var(--chat-wall)), var(--message-shadow);
 	transform-origin: 50% 100%;
 	animation: typing-hop 1500ms linear infinite;
+}
+
+/* Nothing moves by itself in a window without the focus */
+.typing-face:backdrop {
+	animation: none;
 }
 
 /* Each typing avatar crouches, hops up and falls back under gravity, squashes as it lands and rebounds once before
