@@ -20,6 +20,10 @@ on:
       BUILD_ENV:
         description: Lines of NAME=value the application's build reads, such as service keys kept out of the source
         required: false
+    outputs:
+      version:
+        description: The version of the release that came out, or empty when none did
+        value: ${{ jobs.publish.outputs.version }}
 
 # The builds run outside tools, so only the job that publishes may write to the repository
 permissions:
@@ -170,6 +174,8 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: write
+    outputs:
+      version: ${{ needs.changes.outputs.version }}
     env:
       GH_TOKEN: ${{ github.token }}
     steps:
