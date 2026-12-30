@@ -2,8 +2,8 @@
 
 typedef struct {
 	GtkListBox *list;
-	/* The row being dragged, and the row that shows the line. Either may go away while the drag lasts */
-	GtkWidget *dragged, *marked;
+	/* The row under the last press, the row being dragged, and the row that shows the line. Each may go away at any time */
+	GtkWidget *pressed, *dragged, *marked;
 	/* Where the pointer is over the scrolled window, which stays while the rows scroll under it */
 	double pointer;
 	guint scrolling;
@@ -86,6 +86,21 @@ static gboolean scroll_near_edge(GtkWidget *list, GdkFrameClock *clock, gpointer
 }
 
 
+static void press_row(GtkGestureClick *click, int presses, double x, double y, RowDrag *drag) {
+	g_set_weak_pointer(&drag->pressed, GTK_WIDGET(gtk_list_box_get_row_at_y(drag->list, (int)y)));
+}
+
+
+/* A press that ends on the row where it began picks it, as with a button. The list itself forgets a press that is held or
+ * that slides a little */
+static void release_row(GtkGestureClick *click, int presses, double x, double y, RowDrag *drag) {
+	GtkListBoxRow *row = gtk_list_box_get_row_at_y(drag->list, (int)y);
+
+	if (row && GTK_WIDGET(row) == drag->pressed)
+		gtk_list_box_select_row(drag->list, row);
+}
+
+
 static GdkContentProvider *start_drag(GtkDragSource *source, double x, double y, RowDrag *drag) {
 	GtkWidget *row = GTK_WIDGET(gtk_list_box_get_row_at_y(drag->list, (int)y));
 	graphene_point_t grip;
@@ -138,8 +153,10 @@ static gboolean drop_row(GtkDropTarget *target, const GValue *value, double x, d
 	guint from = (guint)gtk_list_box_row_get_index(GTK_LIST_BOX_ROW(drag->dragged));
 	/* Taking the row out moves every gap below it up by one */
 	guint to = gap > from ? gap - 1 : gap;
-	if (to == from)
+	if (to == from) {
+		release_row(NULL, 1, x, y, drag);
 		return FALSE;
+	}
 	drag->moved(from, to, drag->data);
 	return TRUE;
 }
@@ -148,6 +165,7 @@ static gboolean drop_row(GtkDropTarget *target, const GValue *value, double x, d
 static void free_row_drag(gpointer data) {
 	RowDrag *drag = data;
 
+	g_clear_weak_pointer(&drag->pressed);
 	g_clear_weak_pointer(&drag->dragged);
 	g_clear_weak_pointer(&drag->marked);
 	g_free(drag);
@@ -156,12 +174,16 @@ static void free_row_drag(gpointer data) {
 
 void allow_row_drag(GtkListBox *list, RowMoved moved, gpointer data) {
 	RowDrag *drag = g_new0(RowDrag, 1);
+	GtkGesture *click = gtk_gesture_click_new();
 	GtkDragSource *source = gtk_drag_source_new();
 	GtkDropTarget *target = gtk_drop_target_new(GTK_TYPE_LIST_BOX_ROW, GDK_ACTION_MOVE);
 
 	drag->list = list;
 	drag->moved = moved;
 	drag->data = data;
+	g_signal_connect(click, "pressed", G_CALLBACK(press_row), drag);
+	g_signal_connect(click, "released", G_CALLBACK(release_row), drag);
+	gtk_widget_add_controller(GTK_WIDGET(list), GTK_EVENT_CONTROLLER(click));
 	gtk_drag_source_set_actions(source, GDK_ACTION_MOVE);
 	g_signal_connect(source, "prepare", G_CALLBACK(start_drag), drag);
 	g_signal_connect(source, "drag-end", G_CALLBACK(end_drag), drag);
