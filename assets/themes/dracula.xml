@@ -7,7 +7,7 @@
 		<property name="chat-message-bottom">#a04a86</property>
 		<property name="chat-message-top">#6654a8</property>
 		<property name="chat-wall">pattern</property>
-		<property name="chat-pattern">space</property>
+		<property name="chat-pattern">horror</property>
 		<property name="chat-pattern-strength">20</property>
 		<property name="chat-pattern-start">keyword</property>
 		<property name="chat-pattern-end">number</property>

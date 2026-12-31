@@ -7,8 +7,8 @@
 		<property name="chat-message-bottom">#b8336f</property>
 		<property name="chat-message-top">#7a3fc4</property>
 		<property name="chat-wall">pattern</property>
-		<property name="chat-pattern">doodles</property>
-		<property name="chat-pattern-strength">35</property>
+		<property name="chat-pattern">bakery</property>
+		<property name="chat-pattern-strength">24</property>
 		<property name="chat-pattern-start">string</property>
 		<property name="chat-pattern-end">keyword</property>
 	</metadata>
