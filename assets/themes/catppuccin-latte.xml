@@ -3,6 +3,11 @@
 <style-scheme id="catppuccin-latte" name="Catppuccin Latte" version="1.0">
 	<description>The Catppuccin palette, Latte flavour</description>
 
+	<metadata>
+		<property name="chat-message-bottom">keyword</property>
+		<property name="chat-message-top">function</property>
+	</metadata>
+
 	<color name="background" value="#eff1f5"/>
 	<color name="raised" value="#e6e9ef"/>
 	<color name="selected" value="#ccd0da"/>

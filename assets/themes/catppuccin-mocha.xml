@@ -3,6 +3,11 @@
 <style-scheme id="catppuccin-mocha" name="Catppuccin Mocha" version="1.0">
 	<description>The Catppuccin palette, Mocha flavour</description>
 
+	<metadata>
+		<property name="chat-message-bottom">keyword</property>
+		<property name="chat-message-top">function</property>
+	</metadata>
+
 	<color name="background" value="#1e1e2e"/>
 	<color name="raised" value="#313244"/>
 	<color name="selected" value="#45475a"/>

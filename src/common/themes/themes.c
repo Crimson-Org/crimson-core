@@ -30,8 +30,11 @@ typedef struct {
 typedef struct {
 	Theme theme;
 	char *parent_id;
-	/* Colour names to values, and style names to ThemeStyle */
-	GHashTable *palette, *styles;
+	/* Colour names to values, style names to ThemeStyle, and metadata names to their text */
+	GHashTable *palette, *styles, *properties;
+	/* The name of the metadata that is being read, or NULL, and its text so far */
+	char *open_property;
+	GString *open_text;
 } ThemeFile;
 
 /* A function to tell after each change */
@@ -68,6 +71,9 @@ static void free_theme_file(gpointer data) {
 	g_free(file->parent_id);
 	g_hash_table_unref(file->palette);
 	g_hash_table_unref(file->styles);
+	g_hash_table_unref(file->properties);
+	g_free(file->open_property);
+	g_string_free(file->open_text, TRUE);
 	g_free(file);
 }
 
@@ -97,6 +103,10 @@ static void read_element(GMarkupParseContext *context, const char *element, cons
 		g_hash_table_replace(file->palette, g_strdup(name), g_strdup(find_attribute(names, values, "value")));
 		return;
 	}
+	if (g_strcmp0(element, "property") == 0) {
+		g_set_str(&file->open_property, name);
+		return;
+	}
 	if (g_strcmp0(element, "style") != 0)
 		return;
 	ThemeStyle *style = g_new0(ThemeStyle, 1);
@@ -104,6 +114,22 @@ static void read_element(GMarkupParseContext *context, const char *element, cons
 	style->background = g_strdup(find_attribute(names, values, "background"));
 	style->use_style = g_strdup(find_attribute(names, values, "use-style"));
 	g_hash_table_replace(file->styles, g_strdup(name), style);
+}
+
+
+static void read_text(GMarkupParseContext *context, const char *text, gsize length, gpointer data, GError **error) {
+	ThemeFile *file = data;
+	if (file->open_property)
+		g_string_append_len(file->open_text, text, (gssize)length);
+}
+
+
+static void end_element(GMarkupParseContext *context, const char *element, gpointer data, GError **error) {
+	ThemeFile *file = data;
+	if (file->open_property)
+		g_hash_table_replace(file->properties, g_steal_pointer(&file->open_property),
+			g_strstrip(g_strdup(file->open_text->str)));
+	g_string_truncate(file->open_text, 0);
 }
 
 
@@ -115,7 +141,9 @@ static ThemeFile *read_theme_file(GFile *source) {
 	ThemeFile *file = g_new0(ThemeFile, 1);
 	file->palette = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, g_free);
 	file->styles = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, free_style);
-	static const GMarkupParser PARSER = {.start_element = read_element};
+	file->properties = g_hash_table_new_full(g_str_hash, g_str_equal, g_free, g_free);
+	file->open_text = g_string_new(NULL);
+	static const GMarkupParser PARSER = {.start_element = read_element, .end_element = end_element, .text = read_text};
 	g_autoptr(GMarkupParseContext) context = g_markup_parse_context_new(&PARSER, 0, file, NULL);
 	if (!g_markup_parse_context_parse(context, text, (gssize)length, NULL) || !file->theme.id) {
 		free_theme_file(file);
@@ -245,6 +273,12 @@ static const char *find_palette_colour(const ThemeFile *file, const char *name, 
 }
 
 
+static gboolean parse_colour(const ThemeFile *file, const char *value, GdkRGBA *colour) {
+	const char *named = find_palette_colour(file, value, 0);
+	return gdk_rgba_parse(colour, named ? named : value);
+}
+
+
 /* Reads one colour of a theme style, which is only there when the theme or its parent sets it */
 static gboolean get_style_colour(const ThemeFile *file, const char *name, gboolean is_background,
 	GdkRGBA *colour, int depth) {
@@ -256,10 +290,31 @@ static gboolean get_style_colour(const ThemeFile *file, const char *name, gboole
 	if (style->use_style)
 		return get_style_colour(file, style->use_style, is_background, colour, depth + 1);
 	const char *value = is_background ? style->background : style->foreground;
-	if (!value)
-		return FALSE;
-	const char *named = find_palette_colour(file, value, 0);
-	return gdk_rgba_parse(colour, named ? named : value);
+	return value && parse_colour(file, value, colour);
+}
+
+
+static const char *find_property(const ThemeFile *file, const char *name, int depth) {
+	if (!file || depth > MAXIMUM_LOOKUP_DEPTH)
+		return NULL;
+	const char *text = g_hash_table_lookup(file->properties, name);
+	return text ? text : find_property(find_theme_file(file->parent_id), name, depth + 1);
+}
+
+
+const char *get_theme_property(const char *id, const char *name) {
+	return find_property(find_theme_file(id), name, 0);
+}
+
+
+gboolean get_theme_property_colour(const char *id, const char *name, GdkRGBA *colour) {
+	const char *value = get_theme_property(id, name);
+	return value && parse_colour(find_theme_file(id), value, colour);
+}
+
+
+gboolean get_theme_style_colour(const char *id, const char *style, gboolean is_background, GdkRGBA *colour) {
+	return get_style_colour(find_theme_file(id), style, is_background, colour, 0);
 }
 
 

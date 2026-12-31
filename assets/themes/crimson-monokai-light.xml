@@ -3,6 +3,15 @@
 <style-scheme id="crimson-monokai-light" name="Crimson Monokai Light" version="1.0">
 	<description>Monokai Pro Light inspired colours that sit well in a light libadwaita window</description>
 
+	<metadata>
+		<property name="chat-message-bottom">rgb(146,62,86)</property>
+		<property name="chat-message-top">rgb(92,72,142)</property>
+		<property name="chat-wall">pattern</property>
+		<property name="chat-pattern-strength">35</property>
+		<property name="chat-pattern-start">rgb(214,96,52)</property>
+		<property name="chat-pattern-end">rgb(128,76,224)</property>
+	</metadata>
+
 	<color name="background" value="#ffffff"/>
 	<color name="raised" value="#f6f5f4"/>
 	<color name="selected" value="#e9e5e6"/>

@@ -3,6 +3,12 @@
 <style-scheme id="gruvbox-light" name="Gruvbox Light" version="1.0">
 	<description>The Gruvbox palette by morhetz, light variant</description>
 
+	<metadata>
+		<property name="chat-message-bottom">special</property>
+		<property name="chat-message-top">number</property>
+		<property name="chat-wall">grain</property>
+	</metadata>
+
 	<color name="background" value="#fbf1c7"/>
 	<color name="raised" value="#ebdbb2"/>
 	<color name="selected" value="#d5c4a1"/>

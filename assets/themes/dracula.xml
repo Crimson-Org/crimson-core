@@ -3,6 +3,16 @@
 <style-scheme id="dracula" name="Dracula" version="1.0">
 	<description>The Dracula palette from draculatheme.com</description>
 
+	<metadata>
+		<property name="chat-message-bottom">#a04a86</property>
+		<property name="chat-message-top">#6654a8</property>
+		<property name="chat-wall">pattern</property>
+		<property name="chat-pattern">space</property>
+		<property name="chat-pattern-strength">20</property>
+		<property name="chat-pattern-start">keyword</property>
+		<property name="chat-pattern-end">number</property>
+	</metadata>
+
 	<color name="background" value="#282a36"/>
 	<color name="raised" value="#343746"/>
 	<color name="selected" value="#44475a"/>

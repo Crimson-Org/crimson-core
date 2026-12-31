@@ -3,6 +3,12 @@
 <style-scheme id="blitz" name="Blitz" version="1.0">
 	<description>Blitz2D and Blitz3D inspired, with yellow comments and cyan keywords on blue</description>
 
+	<metadata>
+		<property name="chat-message-blend">false</property>
+		<property name="chat-message-bottom">#1a7f70</property>
+		<property name="chat-message-top">#2b6cb0</property>
+	</metadata>
+
 	<color name="background" value="#225588"/>
 	<color name="raised" value="#2a6096"/>
 	<color name="gutter" value="#1c4a78"/>

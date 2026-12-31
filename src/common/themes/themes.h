@@ -34,6 +34,13 @@ char *get_user_theme_folder(void);
 GPtrArray *list_themes(void);
 /* The theme stays valid until the themes are read again */
 const Theme *find_theme(const char *id);
+/* What the metadata of the theme or its parent says, such as an app's own look for it, or NULL. It stays valid until the
+ * themes are read again */
+const char *get_theme_property(const char *id, const char *name);
+/* The same as a colour, which the theme may write as a name of its palette */
+gboolean get_theme_property_colour(const char *id, const char *name, GdkRGBA *colour);
+/* One colour of a style of the theme, such as def:keyword, when it has it */
+gboolean get_theme_style_colour(const char *id, const char *style, gboolean is_background, GdkRGBA *colour);
 /* Reads the theme folders again, such as after a new theme file was written */
 void reload_themes(void);
 

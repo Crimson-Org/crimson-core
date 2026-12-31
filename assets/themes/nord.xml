@@ -3,6 +3,12 @@
 <style-scheme id="nord" name="Nord" version="1.0">
 	<description>The Nord palette from nordtheme.com</description>
 
+	<metadata>
+		<property name="chat-message-blend">false</property>
+		<property name="chat-message-bottom">preprocessor</property>
+		<property name="chat-message-top">keyword</property>
+	</metadata>
+
 	<color name="background" value="#2e3440"/>
 	<color name="raised" value="#3b4252"/>
 	<color name="selected" value="#434c5e"/>

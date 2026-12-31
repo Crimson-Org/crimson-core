@@ -3,6 +3,16 @@
 <style-scheme id="cupcake" name="Cupcake" version="1.0">
 	<description>The Cupcake palette from the Cupcake VS Code theme by g3offrey and rioam2</description>
 
+	<metadata>
+		<property name="chat-message-bottom">#b8336f</property>
+		<property name="chat-message-top">#7a3fc4</property>
+		<property name="chat-wall">pattern</property>
+		<property name="chat-pattern">doodles</property>
+		<property name="chat-pattern-strength">35</property>
+		<property name="chat-pattern-start">string</property>
+		<property name="chat-pattern-end">keyword</property>
+	</metadata>
+
 	<color name="background" value="#2b2746"/>
 	<color name="raised" value="#332e54"/>
 	<color name="selected" value="#55526b"/>
