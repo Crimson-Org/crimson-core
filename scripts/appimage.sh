@@ -30,6 +30,10 @@ export MAIN_BIN="$PROGRAM"
 export STARTUPWMCLASS="$APPLICATION_ID"
 export GTK_FIX_NONSENSE=1
 export ADD_HOOKS="self-updater.hook"
+# quick-sharun brings PipeWire's own plugins only for a program that links to it, and not for GStreamer's plugin that does
+if [ -e /usr/lib/gstreamer-1.0/libgstpipewire.so ]; then
+	export DEPLOY_PIPEWIRE=1
+fi
 
 # The updater reads this to fetch only the changed blocks of the newest release
 export UPINFO="gh-releases-zsync|${repository%/*}|${repository#*/}|latest|$name-*-linux-$architecture.AppImage.zsync"
