@@ -44,6 +44,14 @@ static void follow_text(GtkEditable *search, SearchTitle *search_title) {
 }
 
 
+/* Down goes to what was found, past anything between it and the field */
+static gboolean press_key(GtkEventControllerKey *keys, guint key, guint code, GdkModifierType state, SearchTitle *search_title) {
+	if ((key != GDK_KEY_Down && key != GDK_KEY_KP_Down) || !search_title->results)
+		return GDK_EVENT_PROPAGATE;
+	return gtk_widget_child_focus(search_title->results, GTK_DIR_DOWN);
+}
+
+
 static gboolean is_within(GtkWidget *widget, GtkWidget *area) {
 	return area && widget && (widget == area || gtk_widget_is_ancestor(widget, area));
 }
@@ -84,6 +92,7 @@ static void stop_watching_focus(GtkWidget *search, SearchTitle *search_title) {
 
 SearchTitle *create_search_title(GtkWidget *title, const char *name) {
 	SearchTitle *search_title = g_new0(SearchTitle, 1);
+	GtkEventController *keys = gtk_event_controller_key_new();
 
 	search_title->search = gtk_search_entry_new();
 	gtk_search_entry_set_placeholder_text(GTK_SEARCH_ENTRY(search_title->search), name);
@@ -91,6 +100,8 @@ SearchTitle *create_search_title(GtkWidget *title, const char *name) {
 	gtk_widget_add_css_class(search_title->search, "title-search");
 	g_signal_connect(search_title->search, "stop-search", G_CALLBACK(stop_search), search_title);
 	g_signal_connect(search_title->search, "changed", G_CALLBACK(follow_text), search_title);
+	g_signal_connect(keys, "key-pressed", G_CALLBACK(press_key), search_title);
+	gtk_widget_add_controller(search_title->search, keys);
 	g_signal_connect(search_title->search, "realize", G_CALLBACK(watch_focus), search_title);
 	g_signal_connect(search_title->search, "unrealize", G_CALLBACK(stop_watching_focus), search_title);
 

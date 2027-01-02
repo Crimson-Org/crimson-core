@@ -12,7 +12,9 @@
 
 /* A notification that shows, or lies in the desktop's history */
 typedef struct {
-	char *id, *group, *title, *body, *open_action, *button, *button_action, *reply, *reply_action;
+	char *id, *group, *title, *body, *open_action, *reply, *reply_action;
+	char *button_texts[NOTICE_BUTTONS], *button_actions[NOTICE_BUTTONS];
+	gboolean stays;
 	GVariant *target, *reply_target;
 	/* What the desktop calls it, or 0 until it answers and when GTK sent it */
 	guint32 number;
@@ -38,8 +40,10 @@ static void clear_content(Sent *sent) {
 	g_free(sent->title);
 	g_free(sent->body);
 	g_free(sent->open_action);
-	g_free(sent->button);
-	g_free(sent->button_action);
+	for (guint index = 0; index < NOTICE_BUTTONS; index++) {
+		g_free(sent->button_texts[index]);
+		g_free(sent->button_actions[index]);
+	}
 	g_free(sent->reply);
 	g_free(sent->reply_action);
 	g_clear_pointer(&sent->target, g_variant_unref);
@@ -63,8 +67,11 @@ static void copy_content(Sent *sent, const DesktopNotice *notice) {
 	sent->title = g_strdup(notice->title);
 	sent->body = g_strdup(notice->body);
 	sent->open_action = g_strdup(notice->open_action);
-	sent->button = g_strdup(notice->button);
-	sent->button_action = g_strdup(notice->button_action);
+	for (guint index = 0; index < NOTICE_BUTTONS; index++) {
+		sent->button_texts[index] = g_strdup(notice->buttons[index].text);
+		sent->button_actions[index] = g_strdup(notice->buttons[index].action);
+	}
+	sent->stays = notice->stays;
 	sent->reply = g_strdup(notice->reply);
 	sent->reply_action = g_strdup(notice->reply_action);
 	sent->target = notice->target ? g_variant_ref_sink(g_variant_new_string(notice->target)) : NULL;
@@ -125,16 +132,18 @@ static GVariant *describe_actions(const Sent *sent) {
 		g_variant_builder_add(&actions, "s", REPLY);
 		g_variant_builder_add(&actions, "s", sent->reply);
 	}
-	if (sent->button) {
-		g_variant_builder_add(&actions, "s", sent->button_action);
-		g_variant_builder_add(&actions, "s", sent->button);
+	for (guint index = 0; index < NOTICE_BUTTONS; index++) {
+		if (!sent->button_texts[index])
+			continue;
+		g_variant_builder_add(&actions, "s", sent->button_actions[index]);
+		g_variant_builder_add(&actions, "s", sent->button_texts[index]);
 	}
 	return g_variant_builder_end(&actions);
 }
 
 
 static void send_to_service(Sent *sent) {
-	const int USUAL_TIME = -1;
+	const int USUAL_TIME = -1, NO_END = 0;
 	const ApplicationIdentity *identity = get_application_identity();
 	g_autofree char *escaped = g_markup_escape_text(sent->body, -1);
 	GVariantBuilder hints;
@@ -149,7 +158,7 @@ static void send_to_service(Sent *sent) {
 	g_variant_builder_add(&hints, "{sv}", "desktop-entry", g_variant_new_string(identity->id));
 	g_dbus_connection_call(replying, SERVICE, SERVICE_PATH, SERVICE, "Notify", g_variant_new("(susss@asa{sv}i)",
 		identity->name, sent->number, "", sent->title, has_markup ? escaped : sent->body, describe_actions(sent), &hints,
-		USUAL_TIME), G_VARIANT_TYPE("(u)"), G_DBUS_CALL_FLAGS_NONE, -1, NULL, follow_answer, g_strdup(sent->id));
+		sent->stays ? NO_END : USUAL_TIME), G_VARIANT_TYPE("(u)"), G_DBUS_CALL_FLAGS_NONE, -1, NULL, follow_answer, g_strdup(sent->id));
 }
 
 
@@ -172,6 +181,15 @@ static void activate(const Sent *sent, const char *action, GVariant *parameter) 
 	class->before_emit(application, platform_data);
 	g_action_group_activate_action(G_ACTION_GROUP(application), name, kept);
 	class->after_emit(application, platform_data);
+}
+
+
+static gboolean is_button(const Sent *sent, const char *action) {
+	for (guint index = 0; index < NOTICE_BUTTONS; index++) {
+		if (g_strcmp0(sent->button_actions[index], action) == 0)
+			return TRUE;
+	}
+	return FALSE;
 }
 
 
@@ -205,8 +223,8 @@ static void follow_signal(GDBusConnection *connection, const char *sender, const
 		activate(sent, sent->reply_action, g_variant_new("(vs)", sent->reply_target, text));
 	else if (g_str_equal(signal, "ActionInvoked") && g_str_equal(text, CLICK))
 		activate(sent, sent->open_action, sent->target);
-	else if (g_str_equal(signal, "ActionInvoked") && g_strcmp0(text, sent->button_action) == 0)
-		activate(sent, sent->button_action, sent->target);
+	else if (g_str_equal(signal, "ActionInvoked") && is_button(sent, text))
+		activate(sent, text, sent->target);
 }
 
 
@@ -272,8 +290,14 @@ static void send_with_gtk(const DesktopNotice *notice) {
 
 	g_notification_set_body(notification, notice->body);
 	g_notification_set_default_action_and_target(notification, notice->open_action, type, notice->target);
-	if (notice->button)
-		g_notification_add_button_with_target(notification, notice->button, notice->button_action, type, notice->target);
+	for (guint index = 0; index < NOTICE_BUTTONS; index++) {
+		const NoticeButton *button = &notice->buttons[index];
+		if (button->text)
+			g_notification_add_button_with_target(notification, button->text, button->action, type, notice->target);
+	}
+	/* GNOME shows only an urgent one until somebody closes it */
+	if (notice->stays)
+		g_notification_set_priority(notification, G_NOTIFICATION_PRIORITY_URGENT);
 	g_application_send_notification(g_application_get_default(), notice->id, notification);
 }
 
