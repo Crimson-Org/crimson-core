@@ -7,7 +7,7 @@
 
 /* Puts the texts of the program in the chosen language, such as "sv", or in the first one of the computer when that is
  * empty. English stands in for a language that share/locale lacks. Its days and months are in the same language. The slug
- * names the files with the texts. Runs before anything reads a text */
+ * names the files with the texts. Runs before anything reads a text, in the thread that draws the windows */
 void start_language(const char *slug, const char *chosen);
 /* The language that the texts are in, such as "sv" */
 const char *get_text_language(void);

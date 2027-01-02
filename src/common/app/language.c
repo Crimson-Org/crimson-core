@@ -1,3 +1,7 @@
+#ifndef _GNU_SOURCE
+#define _GNU_SOURCE
+#endif
+
 #include <langinfo.h>
 #include <locale.h>
 #include <string.h>
@@ -131,6 +135,14 @@ GStrv list_program_languages(const char *slug) {
 }
 
 
+/* Libraries write numbers for other programs in threads of their own, such as in JSON, where a decimal comma is an error.
+ * So only this thread, which draws the windows, writes them as the user does */
+static void keep_formats_here(void) {
+	uselocale(duplocale(LC_GLOBAL_LOCALE));
+	setlocale(LC_NUMERIC, "C");
+}
+
+
 void start_language(const char *slug, const char *chosen) {
 	gtk_disable_setlocale();
 	setlocale(LC_ALL, "");
@@ -141,6 +153,7 @@ void start_language(const char *slug, const char *chosen) {
 	g_auto(GStrv) parts = g_strsplit_set(choose_language(slug), "_.@", 2);
 	text_language = g_strdup(parts[0]);
 	match_dates(text_language);
+	keep_formats_here();
 }
 
 
